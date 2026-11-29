@@ -883,14 +883,14 @@ const SB={url:'https://ugppvrvukydjkiugmiql.supabase.co',key:'sb_publishable_GNM
 const sbH=()=>SB.key.startsWith('sb_')?{apikey:SB.key}:{apikey:SB.key,Authorization:'Bearer '+SB.key};
 const LKEY='camino_posts';
 const loc=()=>{try{return JSON.parse(localStorage.getItem(LKEY)||'[]')}catch(e){return[]}};
-const Store={online:()=>!!(SB.url&&SB.key),
- async list(kind,town){if(Store.online()){try{const q=`${SB.url}/rest/v1/camino_posts?select=name,body,meta,created_at&kind=eq.${kind}`+(town!=null?`&town=eq.${town}`:'')+'&order=created_at.desc&limit=80';const r=await fetch(q,{headers:sbH()});if(r.ok)return await r.json()}catch(e){}}
+const Store={err:'',online:()=>!!(SB.url&&SB.key)&&location.hostname!=='claude.ai'&&!/claudeusercontent|claude\.site/.test(location.hostname),
+ async list(kind,town){if(Store.online()){try{const q=`${SB.url}/rest/v1/camino_posts?select=name,body,meta,created_at&kind=eq.${kind}`+(town!=null?`&town=eq.${town}`:'')+'&order=created_at.desc&limit=80';const r=await fetch(q,{headers:sbH()});if(r.ok){Store.err='';return await r.json()}Store.err='읽기 '+r.status+' '+(await r.text()).slice(0,120)}catch(e){Store.err='읽기 연결 실패 '+e.message}}
   return loc().filter(x=>x.kind===kind&&(town==null||x.town===town)).reverse()},
  async add(kind,town,body,meta){const row={kind,town,name:(ME.name||'이름 없는 순례자').slice(0,16),body:String(body||'').slice(0,140),meta:meta||{},created_at:new Date().toISOString()};
   try{const a=loc();a.push(row);localStorage.setItem(LKEY,JSON.stringify(a.slice(-300)))}catch(e){}
-  if(Store.online()){try{const {created_at,...send}=row;await fetch(`${SB.url}/rest/v1/camino_posts`,{method:'POST',headers:Object.assign(sbH(),{'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify(send)})}catch(e){}}}};
+  if(Store.online()){try{const {created_at,...send}=row;const r=await fetch(`${SB.url}/rest/v1/camino_posts`,{method:'POST',headers:Object.assign(sbH(),{'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify(send)});if(!r.ok){Store.err='저장 '+r.status+' '+(await r.text()).slice(0,120);toast('모두의 기록에 저장하지 못했어요',Store.err)}else Store.err=''}catch(e){Store.err='저장 연결 실패 '+e.message;toast('모두의 기록에 저장하지 못했어요',Store.err)}}}};
 const ago=t=>{const d=(Date.now()-new Date(t))/1000;return d<60?'방금':d<3600?Math.floor(d/60)+'분 전':d<86400?Math.floor(d/3600)+'시간 전':Math.floor(d/86400)+'일 전'};
-function fillNotes(el,rows,empty,fmt){el.innerHTML='';if(!rows.length){const li=document.createElement('li');li.className='empty';li.textContent=empty+(Store.online()?'':' (지금은 이 기기에 남긴 기록만 보여요)');el.appendChild(li);return}
+function fillNotes(el,rows,empty,fmt){el.innerHTML='';if(!rows.length){const li=document.createElement('li');li.className='empty';li.textContent=empty+(!Store.online()?' (지금은 이 기기에 남긴 기록만 보여요)':Store.err?' (공유 저장소 연결 문제: '+Store.err+')':'');el.appendChild(li);return}
  for(const r of rows){const li=document.createElement('li');const b=document.createElement('b');b.textContent=r.name||'순례자';const s=document.createElement('span');s.textContent=fmt?fmt(r):(r.body||'');const i=document.createElement('i');i.textContent=ago(r.created_at);li.append(b,s,i);el.appendChild(li)}}
 let gbTown=0;async function loadGB(i){gbTown=i;fillNotes($('gbList'),await Store.list('note',i),'아직 아무도 글을 남기지 않았어요. 첫 글을 남겨 보세요.')}
 $('gbGo').onclick=async()=>{const v=$('gbIn').value.trim();if(!v)return;$('gbIn').value='';await Store.add('note',gbTown,v,{day});loadGB(gbTown)};
