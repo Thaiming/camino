@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>카미노 프랑스길 걷기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 조용하고 따뜻한 여행 기록, 길 위의 표지판처럼 간결하게
+   IDEA: 크레덴시알(순례자 여권)과 노란 화살표 표지석
+   PICTURE: 화면 전체가 걸을 수 있는 3D 프랑스길, UI는 그 위에 얹힌 표지판
+   COLOUR and TYPE: 카미노 표지판 블루 #1c4aa0 + 화살표 옐로 #f6c623, 흰 패널 / Do Hyeon 제목 + Gowun Dodum 본문
+   LAYOUT: 왼쪽 위 현재 위치, 오른쪽 위 크레덴시알, 아래 루트 진행바, 오른쪽 아래 걷기 버튼 */
+:root{color-scheme:light dark;--blue:#1c4aa0;--yel:#f6c623;--panel:light-dark(rgba(255,255,255,.95),rgba(13,24,48,.93));--ink:light-dark(#13213d,#eef2fb);--mute:light-dark(#4b5774,#b4bfd8);--line:light-dark(#d6dcec,#2d3c61)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#a9d3f0;color:var(--ink);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#c:active{cursor:grabbing}
+h1,h2,h3{font-family:"Do Hyeon",sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.panel{background:var(--panel);border-radius:16px;box-shadow:0 8px 30px rgba(10,20,50,.18);backdrop-filter:blur(8px)}
+#hud{position:fixed;top:14px;left:14px;padding:12px 16px 12px;max-width:min(330px,calc(100% - 150px))}
+#hud .reg{display:inline-flex;gap:6px;align-items:center;background:var(--blue);color:#fff;border-radius:8px;padding:3px 10px;font-size:14px}
+#hud .reg i{font-style:normal;opacity:.75}
+#hud .km{font-family:"Do Hyeon";font-size:34px;line-height:1.1;margin-top:6px;white-space:nowrap}
+#hud .km small{font-size:17px;color:var(--mute)}
+#hud .next{font-size:14px;color:var(--mute)}
+.dayrow{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--mute)}
+.dayrow b{font-family:"Do Hyeon";font-weight:400;font-size:18px;color:var(--ink)}
+.sta{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:70px}
+.sta i{display:block;height:100%;width:100%;background:#3a9a5a;transition:width .25s,background .4s}
+#endDay{border:0;background:none;color:var(--blue);font-size:13px;min-height:32px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
+:root[data-theme=dark] #endDay{color:#9fb8f2}
+#night{position:fixed;inset:0;background:#070b18;color:#e8ecf7;display:grid;place-items:center;text-align:center;padding:24px;opacity:0;pointer-events:none;transition:opacity 1.2s}
+#night.on{opacity:1;pointer-events:auto}#night h2{font-size:52px}#night p{color:#aab4cc;max-width:30em;margin:12px auto 0}
+.barBtn{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);border:0;border-radius:24px;min-height:48px;padding:0 20px;background:var(--yel);color:#13213d;font-family:"Do Hyeon";font-size:19px;box-shadow:0 6px 20px rgba(10,20,50,.25)}
+.barBtn[hidden]{display:none}
+.menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.menu button{border:2px solid var(--line);background:none;border-radius:12px;padding:10px 12px;text-align:left;display:grid;gap:2px;min-height:44px}
+.menu button:hover{border-color:var(--yel)}
+.menu b{font-family:"Do Hyeon";font-weight:400;font-size:19px}.menu i{font-style:normal;font-size:12px;color:var(--mute)}
+.menu span{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:6px}.menu span em{font-style:normal;color:#2f8a4e;white-space:nowrap}
+@media (max-width:600px){.barBtn{bottom:170px}}
+.stamps{grid-template-columns:repeat(auto-fill,minmax(74px,1fr))!important}
+.dot.minor span{width:8px;height:8px;border-width:2px}.dot.minor{width:20px;height:20px;margin:-10px 0 0 -10px}
+.sec{font-family:"Do Hyeon";font-size:20px;margin:18px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips span{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:20px;padding:3px 10px 3px 4px;font-size:13px}.chips svg{width:26px;height:26px}
+.bst{display:inline-grid;place-items:center;width:58px;height:58px;border-radius:50%;border:2.5px solid;font-size:9.5px;line-height:1.1;text-align:center;padding:4px;transform:rotate(-8deg);margin:2px}
+#pop{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(0);pointer-events:none;text-align:center;z-index:5}
+#pop.go{animation:pop 2.8s cubic-bezier(.2,1.4,.4,1) forwards}
+#pop .ic{width:120px;height:120px;margin:0 auto;border-radius:50%;background:radial-gradient(circle,#fff 55%,rgba(255,255,255,0) 70%);display:grid;place-items:center}
+#pop .ic svg{width:92px;height:92px}
+#pop b{display:block;font-family:"Do Hyeon";font-weight:400;font-size:26px;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.45)}
+#pop i{font-style:normal;font-size:14px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.5)}
+#pop .pp{position:absolute;top:-6px;right:-30px;font-family:"Do Hyeon";font-size:30px;color:var(--yel);text-shadow:0 2px 0 #13213d;transform:rotate(14deg)}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(0) rotate(-20deg);opacity:0}12%{transform:translate(-50%,-50%) scale(1.15) rotate(6deg);opacity:1}22%{transform:translate(-50%,-50%) scale(1) rotate(0)}80%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-160%) scale(.4);opacity:0}}
+#tipsy{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 50%,rgba(122,20,40,.35) 100%);opacity:0;transition:opacity 1.5s}
+.deStamp{display:flex;gap:14px;align-items:center;margin:8px 0 4px}#deStamp{flex:none;width:80px}.deStamp svg{width:80px;height:80px;display:block}
+.small{font-size:12px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){#pop.go{animation-duration:.01s}}
+body.cine #toast,body.cine #hud,body.cine #pad,body.cine #bar,body.cine #credBtn,body.cine #help,body.cine #card,body.cine .barBtn{opacity:0;pointer-events:none;transition:opacity .8s}
+#arrive{position:fixed;left:0;right:0;top:16%;text-align:center;color:#fff;opacity:0;transition:opacity 1.6s;pointer-events:none;text-shadow:0 3px 14px rgba(40,20,0,.55)}
+#arrive.on{opacity:1}#arrive h1{font-size:clamp(40px,8vw,72px);color:#fff}#arrive p{font-size:18px;margin:8px 0 0}
+#plazaUI{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);width:min(560px,calc(100% - 28px));padding:16px 16px 14px}
+#plazaUI[hidden],#plazaOpen[hidden],#modeBar[hidden]{display:none}
+#plazaUI h3{font-size:24px;margin:0 0 4px}
+.pbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.pbtns button{border:2px solid var(--line);background:none;border-radius:12px;min-height:48px;padding:6px 10px;text-align:left;font-size:15px}
+.pbtns button:hover{border-color:var(--yel)}.pbtns .main{background:var(--blue);color:#fff;border-color:var(--blue)}
+#plazaOpen,#modeBar{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);border:0;border-radius:24px;min-height:48px;padding:0 20px;background:var(--yel);color:#13213d;font-family:"Do Hyeon";font-size:19px;box-shadow:0 6px 20px rgba(10,20,50,.25)}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}#flash.on{animation:fl .7s ease-out}@keyframes fl{0%{opacity:.95}100%{opacity:0}}
+.pol{text-align:center}.pol .frame{background:#fff;padding:12px 12px 46px;box-shadow:0 10px 30px rgba(0,0,0,.25);transform:rotate(-2deg);margin:6px auto 12px;max-width:440px;position:relative}
+.pol img{display:block;width:100%;height:auto}.pol .frame p{position:absolute;left:0;right:0;bottom:10px;margin:0;color:#3a3326;font-family:"Do Hyeon";font-size:19px}
+@media (max-width:600px){#plazaUI{bottom:84px}.pbtns{grid-template-columns:1fr}}
+#credBtn{position:fixed;top:14px;right:14px;display:flex;align-items:center;gap:8px;padding:8px 14px 8px 8px;min-height:48px;border:0}
+#credBtn .mini{width:34px;height:34px;border-radius:7px;background:var(--blue);display:grid;place-items:center}
+#credBtn b{font-family:"Do Hyeon";font-weight:400;font-size:18px}
+#bar{position:fixed;left:14px;right:14px;bottom:14px;padding:10px 22px;height:56px}
+#track{position:relative;height:100%}
+#track .rail{position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:var(--line)}
+#track .fill{position:absolute;left:0;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:var(--yel);width:0}
+#track .me{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--yel);border:3px solid var(--blue);left:0}
+.dot{position:absolute;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border:0;background:none;padding:0;display:grid;place-items:center}
+.dot span{width:12px;height:12px;border-radius:50%;background:var(--panel);border:3px solid var(--blue)}
+.dot.on span{background:var(--blue)}
+.dot em{position:absolute;bottom:26px;font-style:normal;font-size:12px;white-space:nowrap;color:var(--mute);opacity:0;transition:opacity .2s;pointer-events:none}
+.dot:hover em,.dot:focus-visible em{opacity:1}
+#pad{position:fixed;right:14px;bottom:84px;display:grid;grid-template-columns:auto auto;gap:8px;align-items:end}
+#pad button{border:0;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--panel);box-shadow:0 6px 20px rgba(10,20,50,.2);touch-action:none;user-select:none;-webkit-user-select:none}
+#pad .go{background:var(--blue);color:#fff;width:76px;height:76px;grid-row:span 2}
+#pad .go.down,#pad .bk.down{transform:scale(.94)}
+#pad .fast{width:auto;height:44px;border-radius:22px;padding:0 14px;font-size:14px}
+#pad .fast[aria-pressed=true]{background:var(--yel);color:#13213d}
+#help{position:fixed;left:14px;bottom:80px;font-size:13px;padding:6px 12px;color:var(--mute)}
+#card{position:fixed;left:14px;bottom:84px;width:min(370px,calc(100% - 28px));padding:18px 18px 16px;max-height:calc(100% - 260px);overflow:auto;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s}
+#card.hide{transform:translateY(20px);opacity:0;pointer-events:none}
+#card .top{display:flex;gap:14px;align-items:center}
+#card .top svg{width:76px;height:76px;flex:none}
+#card .kmt{font-size:13px;color:var(--mute)}
+#card h2{font-size:30px}
+#card .es{font-size:14px;color:var(--mute);margin:2px 0 0}
+#card .desc{margin:12px 0}
+.ph{border:2px dashed var(--line);border-radius:12px;aspect-ratio:16/9;display:grid;place-items:center;text-align:center;color:var(--mute);font-size:14px;padding:12px;gap:4px}
+.ph svg{width:34px;height:34px;opacity:.6}
+.mine{margin:10px 0 0;font-size:14px;color:var(--mute);border-left:3px solid var(--yel);padding-left:10px}
+.x{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;background:none;border-radius:50%;font-size:22px;color:var(--mute)}
+#toast{position:fixed;top:16px;left:50%;transform:translate(-50%,-12px);padding:10px 18px;text-align:center;opacity:0;transition:.35s;pointer-events:none;max-width:calc(100% - 28px)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast b{font-family:"Do Hyeon";font-weight:400;font-size:20px;display:block}
+#toast span{font-size:13px;color:var(--mute)}
+.modal{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:16px;background:rgba(10,22,48,.45)}
+.modal[hidden]{display:none}
+.modal .panel{position:relative;width:min(560px,100%);max-height:calc(100% - 32px);overflow:auto;padding:26px 24px 22px}
+.modal h2{font-size:36px}
+.modal .sub{color:var(--mute);margin:6px 0 16px}
+.stamps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;background:light-dark(#f5f1e6,#1a2848);border-radius:12px;padding:14px}
+.stamps button{border:0;background:none;padding:4px;border-radius:10px;display:grid;justify-items:center;gap:2px;font-size:12px;color:var(--mute)}
+.stamps svg{width:100%;max-width:96px;aspect-ratio:1}
+.st{opacity:.16;filter:grayscale(1)}.st.on{opacity:1;filter:none}
+.btn{border:0;border-radius:12px;min-height:48px;padding:0 20px;background:var(--blue);color:#fff;font-size:17px}
+.btn.alt{background:none;color:var(--ink);border:2px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+#start .panel{text-align:left}
+#start h1{font-size:clamp(36px,7vw,52px);color:var(--blue)}
+:root[data-theme=dark] #start h1{color:#9fb8f2}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #start h1{color:#9fb8f2}}
+#start .arrow{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+#start ul{padding-left:18px;margin:12px 0 0;color:var(--mute);font-size:15px}
+#start .more{margin-top:10px;font-size:15px}#start summary{cursor:pointer;color:var(--blue);min-height:36px;display:flex;align-items:center}.startRow{margin-top:14px}.startRow .btn{width:100%;min-height:54px;font-size:19px}
+.modal .panel{-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+#start .note{font-size:13px;color:var(--mute);margin-top:12px}
+#comp .panel{text-align:center;border:3px double #b08a3a}
+#comp h2{font-size:44px;letter-spacing:.04em;color:#8a5f12}
+#comp .stamps{grid-template-columns:repeat(9,minmax(0,1fr));padding:8px;gap:2px}
+@media (max-width:600px){
+  #hud{padding:9px 12px;max-width:calc(100% - 120px)}#hud .km{font-size:26px}#hud .next{font-size:13px}
+  #credBtn b{display:none}#credBtn{padding:7px 12px 7px 7px}
+  #help{display:none}
+  #card{top:118px;bottom:auto;max-height:calc(100% - 300px)}
+  #card .top svg{width:58px;height:58px}#card h2{font-size:24px}
+  .dot em{display:none}
+  #bar{padding:10px 16px}
+  #comp .stamps{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){#card,#toast{transition:none}}
+
+/* calm mode: fewer, quieter overlays */
+#hud{padding:8px 14px 9px;min-width:150px}
+#hud .reg,#hud .next{display:none}
+#hud .km{font-size:24px;margin-top:0}#hud .km small{font-size:14px}
+#hud .dayrow{margin-top:4px}
+#credBtn{padding:6px;min-height:46px;gap:6px;padding-right:12px}#credBtn b{display:none}
+#bar{background:none;box-shadow:none;backdrop-filter:none;height:30px;bottom:8px;padding:0 18px}
+#track .rail{height:4px;margin-top:-2px;background:rgba(255,255,255,.55)}#track .fill{height:4px;margin-top:-2px}
+#track .me{width:14px;height:14px;margin:-7px 0 0 -7px;border-width:2px}
+.dot.minor{display:none}.dot span{width:10px;height:10px;border-width:2px}
+#pad{bottom:46px}#pad .fast{display:none}#pad .bk{width:50px;height:50px}#pad .go{width:72px;height:72px}
+.barBtn,#plazaOpen,#modeBar{bottom:50px}
+#help{bottom:44px;transition:opacity 1s}#help.gone{opacity:0;pointer-events:none}
+#hud,#credBtn,#bar,#pad{transition:opacity .8s}
+body.walking #hud,body.walking #credBtn,body.walking #bar{opacity:.28}
+body.walking #pad .bk{opacity:.4}
+@media (hover:hover) and (pointer:fine){#pad{display:none}}
+@media (max-width:600px){#card{top:84px}.barBtn{bottom:130px}#plazaUI{bottom:50px}}
+#albumBtn{position:fixed;top:68px;right:14px;display:flex;align-items:center;gap:6px;border:0;min-height:44px;padding:0 12px;font-size:14px;transition:opacity .8s}
+body.walking #albumBtn{opacity:.28}body.cine #albumBtn{opacity:0;pointer-events:none}
+.albumP{width:min(680px,100%)!important;overflow-x:hidden!important}
+.aday header>div{flex:1;min-width:0}.aday .meta{white-space:nowrap}
+.aph .empty{aspect-ratio:auto;min-height:64px}
+@media (max-width:600px){.aday h3{font-size:19px}.aday .go{padding:0 8px;font-size:12px}.aday header svg{width:44px;height:44px}}
+.aday{border-top:1.5px solid var(--line);padding:16px 0 14px}
+.aday header{display:flex;gap:12px;align-items:center}.aday header svg{width:54px;height:54px;flex:none}
+.aday h3{font-size:22px;margin:0}.aday .meta{font-size:13px;color:var(--mute)}
+.aday .go{margin-left:auto;border:2px solid var(--line);background:none;border-radius:10px;min-height:40px;padding:0 12px;font-size:13px;white-space:nowrap}
+.aph{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.aph figure{margin:0}.aph img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block}.aph figcaption{font-size:12px;color:var(--mute);margin-top:3px}
+.aph .empty{border:2px dashed var(--line);border-radius:8px;aspect-ratio:4/3;display:grid;place-items:center;color:var(--mute);font-size:12px;text-align:center;padding:6px}
+.astory{margin:10px 0 0;white-space:pre-line;font-size:15px}
+#cPh img{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block}#cPh.has{border:0;padding:0}
+#barM{place-items:end center;background:linear-gradient(transparent 40%,rgba(10,22,48,.35))}
+#barM .panel{max-height:56%;border-radius:18px 18px 12px 12px}
+@media (max-width:600px){#barM .panel{max-height:52%}#barM .menu{grid-template-columns:repeat(2,minmax(0,1fr))}#barM .menu button{padding:8px 10px}#barM .menu b{font-size:17px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="걸을 수 있는 3D 산티아고 순례길"></canvas>
+
+<div id="hud" class="panel" aria-live="polite">
+  <div class="reg" id="reg">피레네 산맥 <i>Pirineos</i></div>
+  <div class="km" id="km">0 km <small>/ 764 km</small></div>
+  <div class="next" id="next">다음 도장 · 론세스바예스 24km</div>
+  <div class="dayrow"><b id="day">Day 1</b><span class="sta" role="meter" aria-label="체력" aria-valuemin="0" aria-valuemax="100"><i id="sta"></i></span><span id="staT">체력</span></div>
+  <button id="endDay" hidden>여기서 하루 마무리</button>
+</div>
+
+<button id="albumBtn" class="panel" aria-label="순례 앨범 열기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg><span>앨범</span></button>
+<button id="credBtn" class="panel" aria-label="크레덴시알 열기">
+  <span class="mini"><svg width="22" height="22" viewBox="0 0 100 100"><path d="M50 72L22 42M50 72L36 30M50 72L50 24M50 72L64 30M50 72L78 42M20 46Q50 6 80 46" fill="none" stroke="#f6c623" stroke-width="9" stroke-linecap="round"/></svg></span>
+  <b>크레덴시알</b><span id="count">0/34</span>
+</button>
+
+<div id="help" class="panel">W·↑ 걷기 &nbsp; S·↓ 뒤로 &nbsp; A·D 옆으로 &nbsp; Shift 빠르게 &nbsp; 드래그로 둘러보기</div>
+
+<div id="pad">
+  <button class="fast" id="fast" aria-pressed="false">빠르게</button>
+  <button class="go" id="go" aria-label="앞으로 걷기"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M12 4l8 10h-5v6H9v-6H4z" fill="currentColor"/></svg></button>
+  <button class="bk" id="bk" aria-label="뒤로 걷기"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M12 20L4 10h5V4h6v6h5z" fill="currentColor"/></svg></button>
+</div>
+
+<div id="card" class="panel hide" role="dialog" aria-label="도장 카드">
+  <button class="x" id="cardX" aria-label="닫기">×</button>
+  <div class="top"><div id="cStamp"></div><div><div class="kmt" id="cKm"></div><h2 id="cName"></h2><p class="es" id="cEs"></p></div></div>
+  <p class="desc" id="cDesc"></p>
+  <p class="small" id="cSpec"></p>
+  <div class="ph" id="cPh"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg><div>이 구간 사진이 들어갈 자리</div></div></div>
+  <p class="mine" id="cMine">나의 이야기 — 글을 보내 주시면 이 자리에 들어가요.</p>
+</div>
+
+<div class="modal" id="dayEnd" hidden>
+  <div class="panel">
+    <h2 id="deT">오늘은 여기까지</h2>
+    <div class="deStamp"><div id="deStamp"></div><p class="sub" id="deD" style="margin:0"></p></div>
+    <p class="sub" id="deS"></p>
+    <div class="row"><button class="btn" id="sleep">알베르게에서 하룻밤 쉬기</button></div>
+  </div>
+</div>
+<div id="night" aria-live="polite"><div><h2 id="nTitle"></h2><p id="nSub"></p></div></div>
+<button class="barBtn" id="barBtn" hidden>바르에 들르기</button>
+<div class="modal" id="barM" hidden>
+  <div class="panel">
+    <button class="x" data-close aria-label="닫기">×</button>
+    <h2 id="barT">바르</h2>
+    <p class="sub">배낭을 내려놓고 잠깐 쉬어 가요. 무엇을 시킬까요? 쉬는 동안 해는 조금 기울어요. 주문하면 바르 도장도 받아요.</p>
+    <div class="menu" id="menu"></div>
+    <p class="sub" id="barTally" style="margin:14px 0 0"></p>
+    <p class="small">가격은 분위기를 위한 예시예요.</p>
+  </div>
+</div>
+<div id="pop" aria-live="polite"><div class="ic" id="popIc"></div><span class="pp">뿅!</span><b id="popN"></b><i id="popE"></i></div>
+<div id="tipsy"></div>
+<div id="flash"></div>
+<div id="arrive"><h1>Praza do Obradoiro</h1><p id="arriveSub"></p></div>
+<button id="plazaOpen" hidden>광장에서 할 일</button>
+<button id="modeBar" hidden>돌아가기</button>
+<div id="plazaUI" class="panel" hidden>
+  <button class="x" id="plazaX" aria-label="닫기">×</button>
+  <h3>오브라도이로 광장에서</h3>
+  <p class="small" style="margin:0">드디어 도착했어요. 광장은 막 도착한 순례자들로 가득해요.</p>
+  <div class="pbtns">
+    <button data-m="cred">크레덴시알 들고 사진 찍기</button>
+    <button data-m="group">길에서 만난 친구들과 단체 사진</button>
+    <button data-m="hug">친구들과 웃고 울기</button>
+    <button data-m="lie">광장에 누워 대성당 올려다보기</button>
+    <button data-m="comp" class="main">순례자 사무실에서 콤포스텔라 받기</button>
+    <button data-m="close">그냥 광장 둘러보기</button>
+  </div>
+</div>
+<div class="modal" id="polaroid" hidden>
+  <div class="panel pol">
+    <button class="x" data-close aria-label="닫기">×</button>
+    <div class="frame"><img id="polImg" alt="광장에서 찍은 사진"><p id="polCap"></p></div>
+    <p class="small">사진을 길게 누르거나 오른쪽 클릭하면 저장할 수 있어요.</p>
+    <div class="row" style="justify-content:center"><button class="btn" data-close>광장으로 돌아가기</button></div>
+  </div>
+</div>
+<div id="toast" class="panel"><b id="tMain"></b><span id="tSub"></span></div>
+
+<div class="modal" id="album" hidden>
+  <div class="panel albumP">
+    <button class="x" data-close aria-label="닫기">×</button>
+    <h2>순례 앨범</h2>
+    <p class="sub">생장에서 산티아고까지, 하루하루의 사진과 이야기. <span id="albumCount"></span></p>
+    <div id="albumList"></div>
+  </div>
+</div>
+<div class="modal" id="cred" hidden>
+  <div class="panel">
+    <button class="x" data-close aria-label="닫기">×</button>
+    <h2>크레덴시알</h2>
+    <p class="sub">마을에 도착할 때마다 도장이 찍혀요. 찍힌 도장을 누르면 그 마을 카드를 다시 볼 수 있어요.</p>
+    <div class="stamps" id="credGrid"></div>
+    <div class="sec">바르·알베르게 도장 <span id="bCount" class="small"></span></div><div id="barStamps" class="small">아직 없어요. 바르에서 뭔가 시키면 도장을 받아요.</div>
+    <div class="sec">맛본 것들</div><div class="chips" id="tasted"><span class="small" style="border:0">마을에 도착하면 그 지방의 맛이 여기 모여요.</span></div>
+  </div>
+</div>
+
+<div class="modal" id="comp" hidden>
+  <div class="panel">
+    <button class="x" data-close aria-label="닫기">×</button>
+    <h2>COMPOSTELA</h2>
+    <p class="sub">순례자님, 생장피에드포르에서 산티아고 데 콤포스텔라까지<br><span id="compDays"></span> 약 764km의 프랑스길을 걸었습니다. ¡Buen Camino!</p>
+    <p class="sub" id="compTally"></p>
+    <div class="stamps" id="compGrid"></div>
+    <div class="row" style="justify-content:center"><button class="btn" id="again">처음부터 다시 걷기</button><button class="btn alt" data-close>광장 둘러보기</button></div>
+  </div>
+</div>
+
+<div class="modal" id="start">
+  <div class="panel">
+    <div class="arrow"><svg width="40" height="40" viewBox="0 0 100 100"><rect width="100" height="100" rx="14" fill="#1c4aa0"/><path d="M58 50L22 26M58 50L28 14M58 50L46 10M58 50L22 74M58 50L28 86M58 50L46 90M58 50L18 50M30 12Q90 50 30 88" fill="none" stroke="#f6c623" stroke-width="6" stroke-linecap="round"/></svg></div>
+    <h1>카미노 프랑스길</h1>
+    <p class="sub">생장피에드포르에서 산티아고까지, 실제 33개 구간 약 764km를 하루 한 구간씩 걸어요.</p>
+    <div class="row startRow"><button class="btn" id="startBtn">순례 시작</button></div>
+    <p class="note">걷기: 파란 ▲ 버튼을 누르고 있기 · 화면을 드래그하면 둘러보기</p>
+    <details class="more"><summary>더 알아보기</summary>
+    <ul>
+      <li>피레네의 양 떼, 용서의 언덕, 라 리오하의 붉은 흙과 포도밭, 봄의 메세타(초록 밀밭·유채·양귀비), 보랏빛 레온 산맥, 오 세브레이로 안개, 갈리시아의 소와 비를 지나가요.</li>
+      <li>구간이 끝나는 마을 34곳과 들르는 바르마다 크레덴시알 도장이 찍혀요. 아래 진행바의 점을 누르면 그 마을로 바로 갈 수 있어요.</li>
+      <li>걷다 보면 해가 기울고 체력이 줄어요. 오르막은 더 힘들어요. 지치면 멈춰 서서 쉬어 가고, 해가 지면 알베르게에서 하룻밤 묵어요.</li>
+      <li>마을마다 그 지방의 맛이 있어요. 바르에서는 그 지역 와인도 한 잔, 에스테야 다음엔 이라체 와인 샘도 있어요.</li>
+      <li>산티아고 광장에서는 크레덴시알 들고 사진 찍기, 길에서 만난 친구들과 단체 사진도 찍을 수 있어요.</li>
+      <li>마을마다 바르가 있어요. 가까이 가면 들러서 콜라, 또르띠야, 카페 콘 레체로 체력을 채울 수 있어요.</li>
+      <li>걷기: ▲ 버튼을 누르고 있거나 W·↑ 키. 화면을 드래그하면 둘러볼 수 있어요.</li>
+    </ul>
+    <p class="note">사진과 나의 이야기 칸은 아직 비어 있어요. 거리와 구간은 Gronze 기준이에요.</p>
+    </details>
+    <p class="note" id="err" hidden>이 기기에서는 3D 화면을 불러오지 못했어요. 다른 브라우저에서 열어 주세요.</p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const TOTAL=763.7,K=TOTAL/1572,L=1580,SMAX=1576;
+const COLS=['#1c4aa0','#2e7d4f','#b3262e','#6a3fa0','#8a4b1f','#116b78'];
+const STG=[
+ [0,'생장피에드포르','생장','Saint-Jean-Pied-de-Port','프랑스 바스크 지방의 성곽 마을. 순례자 사무실에서 크레덴시알을 받고 생자크 문을 지나 프랑스길이 시작돼요.',1],
+ [24.2,'론세스바예스','론세스바예스','Roncesvalles','나폴레옹 길로 피레네를 넘는, 33개 구간 중 손꼽히게 힘든 첫날. 고개 너머 수도원 알베르게가 기다려요.',1],
+ [45.6,'수비리','수비리','Zubiri','아르가 강의 중세 돌다리를 건너 들어가는 마을. 다리에 얽힌 오래된 전설이 있어요.',0],
+ [66.0,'팜플로나','팜플로나','Pamplona','나바라의 주도이자 산 페르민 축제의 도시. 성벽과 다리를 건너 구시가지 한가운데를 지나가요.',1],
+ [89.9,'푸엔테 라 레이나','푸엔테','Puente la Reina','바람개비가 도는 용서의 언덕을 넘어, 순례자를 위해 놓인 11세기 로마네스크 다리가 있는 마을에 닿아요.',0],
+ [111.5,'에스테야','에스테야','Estella','강을 낀 중세 상업 도시. 다음 날 아침 이라체 수도원의 와인 샘을 지나요.',0],
+ [132.8,'로스 아르코스','로스 아르코스','Los Arcos','이라체 와인 샘과 몬하르딘 언덕을 지나 도착하는 평원의 마을.',0],
+ [160.4,'로그로뇨','로그로뇨','Logroño','라 리오하 와인 산지의 중심. 밤이면 라우렐 거리 타파스 골목이 북적여요.',1],
+ [188.9,'나헤라','나헤라','Nájera','포도밭 사이 붉은 흙길을 걸어, 붉은 절벽 아래 자리한 마을에 도착해요.',0],
+ [209.6,'산토 도밍고 데 라 칼사다','산토 도밍고','Santo Domingo de la Calzada','대성당 안에 살아 있는 닭 한 쌍이 사는 곳. "구운 닭이 울었다"는 전설로 유명해요.',1],
+ [231.6,'벨로라도','벨로라도','Belorado','라 리오하를 지나 부르고스 지방으로 들어서는 마을.',0],
+ [255.5,'산 후안 데 오르테가','산 후안','San Juan de Ortega','오카 산의 떡갈나무와 소나무 숲을 지나, 12세기 성인이 세운 수도원 마을에 닿아요.',0],
+ [281.3,'부르고스','부르고스','Burgos','고딕 대성당으로 유명한 도시. 이곳을 지나면 끝없는 고원 메세타가 시작돼요.',1],
+ [301.6,'오르니요스 델 카미노','오르니요스','Hornillos del Camino','메세타 첫날. 밀밭 사이로 길 하나에 집들이 늘어선 마을이에요.',0],
+ [321.5,'카스트로헤리스','카스트로헤리스','Castrojeriz','산 안톤 수도원의 아치 폐허를 지나, 언덕 위 성터 아래 길게 늘어진 마을.',0],
+ [346.2,'프로미스타','프로미스타','Frómista','모스텔라레스 언덕을 넘고 카스티야 운하를 따라 걸어 도착하는 마을.',0],
+ [365.0,'카리온 데 로스 콘데스','카리온','Carrión de los Condes','수도원과 성당이 많은 메세타의 작은 도시. 다음 날은 마을 없는 긴 직선 길이 이어져요.',0],
+ [391.3,'테라디요스 데 로스 템플라리오스','테라디요스','Terradillos de los Templarios','템플기사단의 이름이 남은 작은 마을. 생장에서 따지면 길의 절반쯤이에요.',1],
+ [414.5,'베르시아노스 델 레알 카미노','베르시아노스','Bercianos del Real Camino','사아군을 지나 흙벽돌집이 남은 메세타 마을.',0],
+ [440.8,'만시야 데 라스 물라스','만시야','Mansilla de las Mulas','옛 성벽이 남은 마을. 레온까지 하루 남았어요.',0],
+ [459.2,'레온','레온','León','스테인드글라스가 가득한 대성당의 도시. 메세타가 끝나 가요.',1],
+ [483.8,'산 마르틴 델 카미노','산 마르틴','San Martín del Camino','레온 평원(파라모) 한가운데 길가 마을.',0],
+ [507.5,'아스토르가','아스토르가','Astorga','오르비고의 긴 다리를 지나 도착하는 도시. 가우디가 설계한 주교궁이 있어요.',1],
+ [533.3,'폰세바돈','폰세바돈','Foncebadón','레온 산맥 높은 곳의 돌 마을. 다음 날 아침 철십자가를 지나요.',0],
+ [560.1,'폰페라다','폰페라다','Ponferrada','철십자가를 지나 산을 내려오면 템플기사단의 성이 있는 비에르소의 중심 도시.',1],
+ [583.3,'비야프랑카 델 비에르소','비야프랑카','Villafranca del Bierzo','포도밭과 밤나무가 어우러진 비에르소의 아름다운 마을.',0],
+ [611.1,'오 세브레이로','오 세브레이로','O Cebreiro','긴 오르막 끝 갈리시아의 첫 마을. 안개 속에 둥근 돌집 파요사가 남아 있어요.',1],
+ [631.7,'트리아카스텔라','트리아카스텔라','Triacastela','알토 도 포이오를 넘어 내려오는 계곡 마을.',0],
+ [649.5,'사리아','사리아','Sarria','콤포스텔라를 받을 수 있는 100km 출발점. 여기부터 순례자가 크게 늘고, 하루 도장을 2개 이상 받아야 해요.',1],
+ [671.7,'포르토마린','포르토마린','Portomarín','미뇨 강 저수지를 긴 다리로 건너, 언덕 위로 옮겨 지은 마을에 닿아요.',0],
+ [696.5,'팔라스 데 레이','팔라스','Palas de Rei','갈리시아의 숲길과 돌담 사이를 걷는 날.',0],
+ [725.0,'아르수아','아르수아','Arzúa','풀포로 유명한 멜리데를 지나 치즈의 마을 아르수아에 도착해요.',0],
+ [744.3,'오 페드로우소','페드로우소','O Pedrouzo','유칼립투스 숲 속의 마지막 밤. 내일이면 산티아고예요.',0],
+ [763.7,'산티아고 데 콤포스텔라','산티아고','Santiago de Compostela','몬테 도 고소를 지나 오브라도이로 광장과 대성당에 도착. 순례자 사무실에서 콤포스텔라를 받아요.',1]];
+const CP=STG.map((a,i)=>({s:a[0]/K,km:a[0],ko:a[1],sh:a[2],es:a[3],d:a[4],major:!!a[5],c:COLS[i%6],r:((i*37)%19)-9}));
+const sAt=km=>km/K;
+// [s, name, es, type]
+const REG=[[0,'피레네 산맥','Pirineos','pyr'],[85,'나바라','Navarra','nav'],[330,'라 리오하','La Rioja','rio'],[455,'오카 산','Montes de Oca','oca'],[560,'메세타','Meseta','mes'],[945,'레온 평원','Páramo leonés','par'],[1040,'레온 산맥','Montes de León','mon'],[1150,'엘 비에르소','El Bierzo','bie'],[1225,'오 세브레이로','O Cebreiro','ceb'],[1290,'갈리시아','Galicia','gal'],[1545,'산티아고','Santiago','stg']];
+const regIdx=s=>{let i=0;for(let k=0;k<REG.length;k++)if(s>=REG[k][0])i=k;return i};
+const regT=s=>REG[regIdx(s)][3];
+const stampSVG=(cp,on)=>`<svg viewBox="0 0 100 100" class="st ${on?'on':''}" style="transform:rotate(${cp.r}deg)" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="${cp.c}" stroke-width="4"/><circle cx="50" cy="50" r="37" fill="none" stroke="${cp.c}" stroke-width="1.5" stroke-dasharray="3 3"/><path d="M50 60L32 40M50 60L40 34M50 60L50 30M50 60L60 34M50 60L68 40M30 42Q50 18 70 42" fill="none" stroke="${cp.c}" stroke-width="3.2" stroke-linecap="round"/><text x="50" y="78" text-anchor="middle" font-size="${cp.sh.length>5?9.5:12}" fill="${cp.c}" font-weight="700" font-family="Gowun Dodum,sans-serif">${cp.sh}</text></svg>`;
+
+// specialty icons
+const SPI=(k,c)=>{const C=c||'#7a1f2b';const S={
+ wine:`<path d="M34 14h32c2 18-3 34-16 36-13-2-18-18-16-36z" fill="#fff" stroke="#555" stroke-width="3"/><path d="M36 28h28c-1 12-6 19-14 20-8-1-13-8-14-20z" fill="${C}"/><path d="M50 50v26M36 80h28" stroke="#555" stroke-width="4" stroke-linecap="round"/>`,
+ bottle:`<rect x="40" y="10" width="20" height="18" rx="3" fill="${C}"/><path d="M36 30h28l4 10v44a6 6 0 0 1-6 6H38a6 6 0 0 1-6-6V40z" fill="${C}" opacity=".85"/><rect x="36" y="50" width="28" height="18" fill="#f4ecd8"/>`,
+ cheese:`<path d="M14 66l72-26v26z" fill="${C}"/><path d="M14 66l42-40 30 14z" fill="${C}" opacity=".7"/><circle cx="40" cy="58" r="4" fill="#fff" opacity=".7"/><circle cx="64" cy="54" r="3" fill="#fff" opacity=".7"/>`,
+ octo:`<circle cx="50" cy="38" r="18" fill="${C}"/>${[20,32,44,56,68,80].map((x,i)=>`<path d="M${44+i*2} 52q${x-50} 20 ${x-44-i*2} 30" stroke="${C}" stroke-width="6" fill="none" stroke-linecap="round"/>`).join('')}<circle cx="44" cy="36" r="3"/><circle cx="56" cy="36" r="3"/>`,
+ tart:`<ellipse cx="50" cy="60" rx="38" ry="14" fill="#c9893d"/><ellipse cx="50" cy="54" rx="38" ry="14" fill="#f3ead6"/><path d="M50 44v20M40 54h20M44 48l12 12M56 48L44 60" stroke="#c9893d" stroke-width="3"/>`,
+ cake:`<path d="M18 62l32-28 32 28z" fill="#d9a65a"/><path d="M18 62h64v10H18z" fill="#b97c3a"/><path d="M30 52l40 0" stroke="#7a4a20" stroke-width="2"/>`,
+ choc:`<rect x="22" y="18" width="56" height="64" rx="5" fill="#5a3320"/>${[0,1,2].map(r=>[0,1].map(c=>`<rect x="${28+c*24}" y="${24+r*19}" width="20" height="15" rx="2" fill="#6e4129"/>`).join('')).join('')}`,
+ sausage:`<path d="M20 60c0-22 20-30 40-26s24 22 18 30" stroke="${C}" stroke-width="20" fill="none" stroke-linecap="round"/><path d="M14 66l8-8M84 66l-6-6" stroke="#c9b48f" stroke-width="4"/>`,
+ pepper:`<path d="M50 22c-4 8 0 10 0 10" stroke="#3a7a2a" stroke-width="5" fill="none"/><path d="M38 34c8-6 22-4 26 6 6 16-6 40-20 44-10-8-14-36-6-50z" fill="${C}"/>`,
+ soup:`<path d="M14 46h72c0 22-16 34-36 34S14 68 14 46z" fill="#e8e3d8" stroke="#8a7c66" stroke-width="3"/><ellipse cx="50" cy="46" rx="36" ry="9" fill="${C}"/><path d="M40 30q4-8 0-14M54 30q4-8 0-14" stroke="#aaa" stroke-width="3" fill="none"/>`,
+ bread:`<path d="M14 58c0-16 16-26 36-26s36 10 36 26v10H14z" fill="#d3a15a"/><path d="M30 44l8 10M46 40l8 10M62 44l8 10" stroke="#a8763a" stroke-width="4" stroke-linecap="round"/>`,
+ skewer:`<path d="M14 80L86 20" stroke="#8a6a44" stroke-width="4"/>${[0,1,2].map(i=>`<ellipse cx="${34+i*16}" cy="${63-i*13}" rx="10" ry="8" fill="#e9dcc4" stroke="#a08a66" stroke-width="2"/>`).join('')}`,
+ lamb:`<ellipse cx="44" cy="54" rx="28" ry="20" fill="#b06a3a"/><path d="M66 46l18-14" stroke="#efe6d6" stroke-width="8" stroke-linecap="round"/>`,
+ fish:`<path d="M16 50c16-18 44-18 56 0-12 18-40 18-56 0z" fill="${C}"/><path d="M72 50l14-12v24z" fill="${C}"/><circle cx="30" cy="46" r="3" fill="#fff"/>`,
+ plate:`<circle cx="50" cy="52" r="34" fill="#f4f1ea" stroke="#bdb6a6" stroke-width="3"/><circle cx="42" cy="48" r="12" fill="#c9893d"/><circle cx="60" cy="58" r="9" fill="#5a8a3a"/><path d="M84 20v62M90 20v18M78 20v18" stroke="#888" stroke-width="3"/>`,
+ pintxo:`<rect x="22" y="46" width="56" height="14" rx="4" fill="#d3a15a"/><path d="M26 46c6-14 42-14 48 0z" fill="${C}"/><path d="M50 22v28" stroke="#8a6a44" stroke-width="3"/>`,
+ tortilla:`<path d="M14 62a36 22 0 0 1 72 0z" fill="#f2c95a"/><path d="M14 62h72v6H14z" fill="#d9a63a"/><circle cx="36" cy="54" r="3" fill="#fff5c8"/><circle cx="58" cy="52" r="3" fill="#fff5c8"/>`,
+ cup:`<path d="M24 34h46v24c0 14-10 22-23 22S24 72 24 58z" fill="#f4f1ea" stroke="#8a7c66" stroke-width="3"/><ellipse cx="47" cy="34" rx="23" ry="6" fill="#a8763a"/><path d="M70 42h6a8 8 0 0 1 0 16h-6" stroke="#8a7c66" stroke-width="4" fill="none"/>`,
+ asp:`${[38,50,62].map(x=>`<path d="M${x} 84V30" stroke="#efe9d6" stroke-width="9" stroke-linecap="round"/><path d="M${x-4} 32q4-12 8 0" fill="#d8d0b0"/>`).join('')}`,
+ ham:`<path d="M20 70l30-46 30 46z" fill="#a33a3a"/><path d="M30 62l20-30 20 30z" fill="#c8605a"/><path d="M36 58h28" stroke="#f0d6c8" stroke-width="3"/>`,
+ pie:`<path d="M14 54h72v14a6 6 0 0 1-6 6H20a6 6 0 0 1-6-6z" fill="#c9893d"/><path d="M14 54c4-12 68-12 72 0z" fill="#e0aa55"/><path d="M26 50l8 4M42 47l8 4M58 47l8 4" stroke="#a8692a" stroke-width="3"/>`};
+ return `<svg viewBox="0 0 100 100" aria-hidden="true">${S[k]||S.plate}</svg>`};
+// per stage town specialty: [name, original, icon, colour]
+const SPEC=[['가토 바스크','Gâteau basque','cake'],['나바라식 송어 요리','Trucha a la navarra','fish','#7d8fa0'],['파차란','Pacharán','bottle','#7a2840'],['핀초스','Pintxos','pintxo','#c94a3a'],['피키요 고추','Pimientos del piquillo','pepper','#c8302a'],['나바라 로사도 와인','Rosado de Navarra','wine','#e0607a'],['나바라 흰 아스파라거스','Espárragos de Navarra','asp'],['라우렐 거리 버섯 꼬치','Champiñones','skewer'],['리오하 와인','Rioja tinto','wine','#6e1426'],['리오하식 감자 스튜','Patatas a la riojana','soup','#c8502a'],['모르시야','Morcilla de Burgos','sausage','#3a1a1a'],['마늘 수프','Sopa de ajo','soup','#d9a65a'],['부르고스 치즈','Queso de Burgos','cheese','#f3efe2'],['레차소 (어린 양 구이)','Lechazo asado','lamb'],['시골빵 오가사','Hogaza','bread'],['순례자 메뉴','Menú del peregrino','plate'],['또르띠야','Tortilla de patatas','tortilla'],['보카디요','Bocadillo','bread'],['티에라 데 레온 와인','Prieto Picudo','wine','#5a1424'],['초리소 보카디요','Bocadillo de chorizo','sausage','#a8302a'],['레온 세시나','Cecina de León','ham'],['카페 콘 레체','Café con leche','cup'],['아스토르가 초콜릿','Chocolate de Astorga','choc'],['코시도 마라가토','Cocido maragato','soup','#b0603a'],['보티요','Botillo del Bierzo','sausage','#8a2a1a'],['비에르소 멘시아 와인','Bierzo Mencía','wine','#5e0f2a'],['세브레이로 치즈','Queso do Cebreiro','cheese','#f6f2e6'],['칼도 가예고','Caldo gallego','soup','#7a9a4a'],['엠파나다 가예가','Empanada gallega','pie'],['오루호','Orujo','bottle','#d9e4e8'],['파드론 고추','Pimientos de Padrón','pepper','#3f8a2f'],['아르수아-우요아 치즈','Queso Arzúa-Ulloa','cheese','#f2d36a'],['알바리뇨 와인','Albariño','wine','#e9d97a'],['타르타 데 산티아고','Tarta de Santiago','tart']];
+const tasted=[];
+let popT=0;function pop(sp){
+ if(!tasted.some(t=>t[0]===sp[0]))tasted.push(sp);$('tasted').innerHTML=tasted.map(t=>`<span>${SPI(t[2],t[3])}${t[0]}</span>`).join('')}
+// UI state
+const stamped=new Set();
+let curCard=-1,toastT=0;
+function toast(a,b){$('tMain').textContent=a;$('tSub').textContent=b||'';$('toast').classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('show'),2800)}
+// ---- album data: photos live next to this page as files (photos/...), stories as text ----
+// ALBUM[stageIndex] = {photos:[{src:'photos/day01-1.jpg',cap:'...'}], text:'...'}
+const ALBUM={};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderAlbum(){let n=0;$('albumList').innerHTML=CP.map((cp,i)=>{const a=ALBUM[i]||{},ph=a.photos||[];n+=ph.length;
+ return `<section class="aday"><header>${stampSVG(cp,true)}<div><div class="meta">${i?'Day '+i+' 도착':'출발'} · ${cp.km} km</div><h3>${esc(cp.ko)}</h3></div><button class="go" data-go="${i}">이 마을로 가기</button></header>
+ <div class="aph">${ph.length?ph.map(p=>`<figure><img src="${esc(p.src)}" alt="${esc(p.cap||cp.ko)}" loading="lazy">${p.cap?`<figcaption>${esc(p.cap)}</figcaption>`:''}</figure>`).join(''):'<div class="empty">사진이 들어갈 자리</div>'}</div>
+ ${a.text?`<p class="astory">${esc(a.text)}</p>`:''}</section>`}).join('');$('albumCount').textContent=n?`사진 ${n}장`:'아직 사진이 없어요. 보내 주시는 대로 채워져요.'}
+$('albumBtn').onclick=()=>{renderAlbum();$('album').hidden=false};
+$('albumList').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;$('album').hidden=true;if(started&&window.jump)jump(+b.dataset.go);else{$('startBtn').click();setTimeout(()=>jump(+b.dataset.go),50)}});
+let cardT=0;function showCard(i){clearTimeout(cardT);cardT=setTimeout(()=>$('card').classList.add('hide'),8000);const cp=CP[i];curCard=i;$('cStamp').innerHTML=stampSVG(cp,true);$('cKm').textContent=cp.km+' km 지점';$('cName').textContent=cp.ko;$('cEs').textContent=cp.es;$('cDesc').textContent=cp.d;{const a=ALBUM[i]||{},ph=(a.photos||[])[0];const box=$('cPh');if(ph){box.classList.add('has');box.innerHTML=`<img src="${esc(ph.src)}" alt="${esc(ph.cap||cp.ko)}">`}else{box.classList.remove('has');box.innerHTML='<div>이 구간 사진이 들어갈 자리</div>'}$('cMine').textContent=a.text?a.text.split('\n')[0]:'나의 이야기 — 글을 보내 주시면 이 자리에 들어가요.'}$('cSpec').textContent=SPEC[i]?'이 마을의 맛 · '+SPEC[i][0]+' ('+SPEC[i][1]+')':'';$('card').classList.remove('hide')}
+function renderStamps(){
+  const g=CP.map((cp,i)=>`<button data-i="${i}" ${stamped.has(i)?'':'disabled'} aria-label="${cp.ko} 도장${stamped.has(i)?'':' (아직 없음)'}">${stampSVG(cp,stamped.has(i))}<span>${cp.sh}</span></button>`).join('');
+  $('credGrid').innerHTML=g;$('compGrid').innerHTML=CP.filter(c=>c.major).map(cp=>stampSVG(cp,true)).join('');
+  $('count').textContent=stamped.size+'/34';
+  if(typeof barStamps!=='undefined'&&barStamps.length){$('bCount').textContent=barStamps.length+'개';$('barStamps').innerHTML=barStamps.map((b,k)=>`<span class="bst" style="color:${COLS[k%6]};border-color:${COLS[k%6]}">${b[0]}<br>Day ${b[2]}</span>`).join('')}
+  document.querySelectorAll('.dot').forEach((d,i)=>d.classList.toggle('on',stamped.has(i)));
+}
+$('credGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;$('cred').hidden=true;showCard(+b.dataset.i)});
+$('cardX').onclick=()=>$('card').classList.add('hide');
+$('credBtn').onclick=()=>{renderStamps();$('cred').hidden=false};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{b.closest('.modal').hidden=true;if(b.closest('#barM')&&barSit)barSit.until=performance.now()+1500});
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m&&m.id!=='start'&&m.id!=='dayEnd')m.hidden=true}));
+
+// progress bar
+const track=$('track')||(()=>{const t=document.createElement('div');t.id='track';t.innerHTML='<div class="rail"></div><div class="fill"></div>';const bar=document.createElement('div');bar.id='bar';bar.className='panel';bar.appendChild(t);document.body.appendChild(bar);return t})();
+CP.forEach((cp,i)=>{const b=document.createElement('button');b.className='dot'+(cp.major?'':' minor');b.style.left=(cp.s/SMAX*100)+'%';b.setAttribute('aria-label',cp.ko+'(으)로 이동');b.innerHTML=`<span></span><em>${cp.ko}</em>`;b.onclick=()=>{if(started)jump(i)};track.appendChild(b)});
+const me=document.createElement('div');me.className='me';track.appendChild(me);
+const fill=track.querySelector('.fill');
+
+if(typeof THREE==='undefined'){ $('err').hidden=false; $('startBtn').disabled=true; }
+else {
+// ---------- world math ----------
+const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+const gs=(s,c,w,h)=>h*Math.exp(-(((s-c)/w)**2));
+const amp=s=>1-.8*(sm(575,625,s)-sm(985,1035,s));
+const pathX=s=>amp(s)*(22*Math.sin(s*.011)+9*Math.sin(s*.037+1.3));
+const dpathX=s=>pathX(s+.5)-pathX(s-.5);
+const RIV=[[185,5,3.2,16],[1010,7,3,26],[1383,12,4.5,40]];
+const rc=(x,s)=>{let c=0;const d=Math.abs(x-pathX(s));for(const[r,w,dp]of RIV)c+=dp*Math.exp(-(((s-r)/w)**2));return c*sm(2,5,d)};
+const pathY=s=>gs(s,30,25,30)+gs(s,163,10,9)+gs(s,505,22,8)+5*(sm(540,590,s)-sm(1030,1060,s))+gs(s,668,6,6)+gs(s,1102,32,22)+gs(s,1258,30,28)+gs(s,1285,10,5)+gs(s,1340,25,6)+gs(s,1430,20,5)+0;
+const nz=(x,z)=>Math.sin(x*.045+Math.sin(z*.021)*2)*Math.cos(z*.038+x*.012)*.6+Math.sin(x*.11+z*.07)*.25+Math.sin(z*.13-x*.05)*.15;
+function stops(arr,s){if(s<=arr[0][0])return arr[0].slice(1);for(let i=1;i<arr.length;i++){if(s<=arr[i][0]){const a=arr[i-1],b=arr[i],t=(s-a[0])/(b[0]-a[0]),u=t*t*(3-2*t);return a.slice(1).map((v,k)=>v+(b[k+1]-v)*u)}}return arr[arr.length-1].slice(1)}
+const cstops=a=>a.map(([s,h])=>{const c=new THREE.Color(h);return[s,c.r,c.g,c.b]});
+const AR=[[-200,10,30],[0,10,30],[85,6,14],[330,4,10],[455,5,12],[560,1.5,3],[945,1.5,4],[1040,6,16],[1150,5,12],[1225,9,26],[1290,6,12],[1520,2,3],[1545,.3,0],[1800,.3,0]];
+const H=(x,s)=>{const d=Math.abs(x-pathX(s));const [a,r]=stops(AR,s);return pathY(s)+sm(4,28,d)*(a*nz(x,s)+a*.6)+r*sm(25,160,d)*(.6+.4*nz(x*.5,s*.5))-rc(x,s)};
+const GC=cstops([[0,'#5d9a48'],[85,'#6fa64e'],[200,'#93b35a'],[330,'#a76a42'],[440,'#9a7048'],[470,'#557f42'],[545,'#6f9a4a'],[580,'#8fb54e'],[930,'#a7b062'],[990,'#b7a466'],[1045,'#8c8a5c'],[1150,'#6f9a4a'],[1230,'#5a9348'],[1300,'#3f8240'],[1530,'#4b8443'],[1580,'#8f8a7e']]);
+const SKY=cstops([[0,'#a9d3f0'],[300,'#9fd0f2'],[600,'#8cc6f2'],[1000,'#a5cbe6'],[1215,'#c7d2d6'],[1330,'#b2c0c7'],[1490,'#e6cfa8'],[1580,'#ecd3b4']]);
+const PC=cstops([[0,'#c8b089'],[300,'#b88a62'],[520,'#d8c79a'],[1100,'#c9b48f'],[1320,'#a89a80'],[1580,'#b9b0a0']]);
+const FOG=[[0,.006],[560,.0045],[1000,.005],[1225,.014],[1290,.012],[1330,.009],[1520,.006],[1580,.005]];
+const SUN=cstops([[0,'#fff6e6'],[1200,'#e6ecef'],[1450,'#fff0d8'],[1580,'#ffe2bd']]);
+const tang=s=>{const a=dpathX(s),n=Math.hypot(a,1);return{x:a/n,z:-1/n}};
+const yaw=s=>{const t=tang(s);return Math.atan2(-t.x,-t.z)};
+let seed=7;const R=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+
+// ---------- renderer ----------
+const canvas=$('c');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:true});}catch(e){$('err').hidden=false;$('startBtn').disabled=true}
+if(renderer){
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+const scene=new THREE.Scene();
+scene.fog=new THREE.FogExp2(0xa9d3f0,.006);
+scene.background=new THREE.Color(0xa9d3f0);
+const camera=new THREE.PerspectiveCamera(58,1,.3,1400);
+const hemi=new THREE.HemisphereLight(0xdfefff,0x6b7a4a,.85);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff6e6,.8);sun.position.set(-60,120,40);scene.add(sun);scene.add(sun.target);
+const col=new THREE.Color(),dummy=new THREE.Object3D();
+const lam=(c,flat=true)=>new THREE.MeshLambertMaterial({color:c,flatShading:flat});
+
+const PPL=[];let roamP={x:0,z:-4,h:0,init:false},roaming=false;let plazaG=null,facadeLight=null,credProp=null;const plazaWalkers=[],plazaJumpers=[],flock=[],friends=[],friendMeshes=[];
+// ground
+const gg=new THREE.PlaneGeometry(700,1900,140,475);gg.rotateX(-Math.PI/2);gg.translate(0,0,-783);
+{const p=gg.attributes.position,cols=new Float32Array(p.count*3);
+ const FIELD={par:['#b7a466','#a9a060','#c4b277','#8fa356'],nav:['#7fae4f','#9cbf5a','#c4bd5c','#6f9d45'],rio:['#a76a42','#9a6440','#7e8f45','#b0774a'],mes:['#76ad45','#93c255','#e8d63a','#c9a96a','#86b84e','#a6cb5f','#e8d63a']};
+ const hash=(a,b)=>{const t=Math.sin(a*127.1+b*311.7)*43758.5453;return t-Math.floor(t)};
+ for(let i=0;i<p.count;i++){const x=p.getX(i),s=-p.getZ(i);p.setY(i,H(x,s));const c=stops(GC,s),v=.88+.12*nz(x*1.7,s*1.7);
+  const ri=regT(s),dd=Math.abs(x-pathX(s));if((FIELD[ri]||ri==='par')&&dd>5){const pal=FIELD[ri]||FIELD.mes,hv=hash(Math.floor((x+s*.2)/24),Math.floor(s/32));col.set(pal[Math.floor(hv*pal.length)]);const w=sm(5,10,dd)*.9;c[0]+=(col.r-c[0])*w;c[1]+=(col.g-c[1])*w;c[2]+=(col.b-c[2])*w}
+  if(rc(x,s)>.6){const w=Math.min(1,rc(x,s)/2);c[0]+=(.42-c[0])*w;c[1]+=(.38-c[1])*w;c[2]+=(.3-c[2])*w}cols[i*3]=c[0]*v;cols[i*3+1]=c[1]*v;cols[i*3+2]=c[2]*v}
+ gg.setAttribute('color',new THREE.BufferAttribute(cols,3));gg.computeVertexNormals();}
+scene.add(new THREE.Mesh(gg,new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true})));
+
+// path ribbon
+{const pos=[],cl=[],idx=[];let n=0;
+ for(let s=-30;s<=L+60;s+=2){const t=tang(s),nx=-t.z,nzz=t.x,x=pathX(s),y=pathY(s)+.22,c=stops(PC,s);
+  for(const k of[-1.7,1.7]){pos.push(x+nx*k,y,-s+nzz*k);cl.push(c[0],c[1],c[2])}
+  if(n){const a=(n-1)*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}n++}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(cl,3));g.setIndex(idx);g.computeVertexNormals();
+ const m=new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,side:THREE.DoubleSide});
+ scene.add(new THREE.Mesh(g,m));}
+
+// instancing helper
+const base=g=>{g.translate(0,.5,0);return g};
+const G={box:base(new THREE.BoxGeometry(1,1,1)),cone:base(new THREE.ConeGeometry(1,1,7)),ball:new THREE.IcosahedronGeometry(1,0),cyl:base(new THREE.CylinderGeometry(1,1,1,10)),trunk:base(new THREE.CylinderGeometry(.7,1,1,5)),roof:(()=>{const g=new THREE.ConeGeometry(Math.SQRT1_2,1,4);g.rotateY(Math.PI/4);return base(g)})(),cone10:base(new THREE.ConeGeometry(1,1,10)),mtn:base(new THREE.ConeGeometry(1,1,6)),rock:new THREE.DodecahedronGeometry(1,0)};
+const LST={};
+const add=(geo,p)=>{(LST[geo]=LST[geo]||[]).push(p)};
+const P=(x,y,z,sx,sy,sz,c,ry=0)=>({x,y,z,sx,sy,sz,c,ry});
+function build(){for(const k in LST){const list=LST[k];const m=new THREE.InstancedMesh(G[k],new THREE.MeshLambertMaterial({color:0xffffff,flatShading:true}),list.length);
+ list.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(0,p.ry,0);dummy.scale.set(p.sx,p.sy,p.sz);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);m.setColorAt(i,col.set(p.c))});
+ m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;scene.add(m)}}
+const pick=a=>a[Math.floor(R()*a.length)];
+const coneT=(x,s,y)=>{const th=1+R(),r=1.4+R(),h=4+R()*3.5;add('trunk',P(x,y,-s,.35,th,.35,'#6b4a2e'));add('cone',P(x,y+th*.6,-s,r,h,r,pick(['#2f6b3a','#2a5f36','#3a7442','#2d6640'])))};
+const ballT=(x,s,y,cs)=>{const th=1.3+R()*.9,r=1.5+R()*1.3;add('trunk',P(x,y,-s,.35,th+r*.5,.35,'#6b4a2e'));add('ball',P(x,y+th+r*.7,-s,r,r*.9,r,pick(cs||['#4f8f3f','#5a9a45','#457f38'])))};
+const eucT=(x,s,y)=>{const th=6+R()*5,r=1.3+R()*.7;add('trunk',P(x,y,-s,.25,th,.25,'#cdbfa6'));add('ball',P(x,y+th,-s,r,r*2.4,r,pick(['#5d8a5a','#6a9465','#557f55'])))};
+
+// scatter nature
+for(let i=0;i<15000;i++){const s=-90+R()*(L+170),side=R()<.5?-1:1,off=5+Math.pow(R(),1.6)*190,x=pathX(s)+side*off,y=H(x,s)-.1,r=R(),t=regT(s);if(rc(x,s)>.5)continue;
+ if(t==='stg'&&off<45&&s>1540)continue;
+ if(t==='pyr'){if(r<.55)coneT(x,s,y);else if(r<.68)ballT(x,s,y);else if(r<.72)add('rock',P(x,y,-s,.8+R()*1.4,.6+R(),1+R(),'#8d8f8a',R()*6))}
+ else if(t==='nav'){if(r<.12)ballT(x,s,y);else if(r<.16)coneT(x,s,y)}
+ else if(t==='rio'){if(r<.05)ballT(x,s,y,['#6d8f3c','#7a9a44'])}
+ else if(t==='oca'){if(r<.5)coneT(x,s,y);else if(r<.8)ballT(x,s,y,['#3d6e32','#4a7a36','#557f3a'])}
+ else if(t==='mes'||t==='par'){if(r<(t==='par'?.035:.02))ballT(x,s,y,['#7c9a45','#6f8f3e']);else if(r<.045)ballT(x,s,y,['#7c9a45','#6f8f3e']);else if(r<.05){const n=2+Math.floor(R()*4),ry=R()*3;for(let k=0;k<n;k++)add('box',P(x+k*1.9*Math.cos(ry),y,-s+k*1.9*Math.sin(ry),1.7,1.1,1.1,pick(['#e2c36b','#d9b85e','#e8cc7a']),ry))}else if(r<.06)add('rock',P(x,y,-s,.7+R(),.5,.8+R(),'#a59a86',R()*6))}
+ else if(t==='mon'){if(r<.06)ballT(x,s,y,['#6b7f45']);else if(r<.12)add('rock',P(x,y,-s,1+R(),.6+R(),1+R(),'#8f8c84',R()*6))}
+ else if(t==='bie'){if(r<.18)ballT(x,s,y,['#557f35','#4f7a33','#6a8a3a'])}
+ else if(t==='ceb'){if(r<.35)ballT(x,s,y,['#3f7f3a','#4b8a40']);else if(r<.5)coneT(x,s,y);else if(r<.56)add('rock',P(x,y,-s,1+R(),.7+R(),1+R(),'#8a8c86',R()*6))}
+ else if(t==='gal'){if(r<.3)eucT(x,s,y);else if(r<.5)ballT(x,s,y,['#3f7f3a','#4b8a40','#366f34'])}
+ else if(r<.04)ballT(x,s,y)}
+// vineyards
+for(const[va,vb]of[[335,450],[1160,1220]])for(let s=va;s<vb;s+=2.3)for(let side of[-1,1])for(let o=8;o<75;o+=3){const x=pathX(s)+side*o;if(nz(x*.6,s*.6)<-.05)continue;add('box',P(x,H(x,s)-.05,-s,.55,.9,1.9,pick(['#4f7a2e','#5b8735','#466f29']),yaw(s)))}
+// stone walls (Cebreiro, Galicia)
+for(let s=1230;s<1540;s+=2.2)for(const side of[-1,1]){if(nz(s*.3,side*10)<-.1)continue;const t=tang(s),x=pathX(s)+(-t.z)*side*3.4,z=-s+t.x*side*3.4;add('box',P(x,H(x,s)-.1,z,.5,.85,2.15,pick(['#8f8a7c','#9a958a','#858174']),yaw(s)))}
+// mountains
+for(let i=0;i<70;i++){const zone=pick([[-80,210],[-80,210],[1040,1150],[1150,1300],[1150,1300]]);const s=zone[0]+R()*(zone[1]-zone[0]),side=R()<.5?-1:1,x=pathX(s)+side*(120+R()*170),h=40+R()*70,r=40+R()*50;add('mtn',P(x,H(x,s)-6,-s,r,h,r,pick(['#5f7f62','#6d8a6d','#58775c'])))}
+// towns
+const STY={b:[['#f3efe6','#ece6da'],['#b5523b','#a4472f']],c:[['#efe3c9','#e6d6b5'],['#b5603f','#a95436']],r:[['#ddb98a','#cfa877'],['#b0603f','#9f5133']],k:[['#d4b385','#c9a674','#dcc095'],['#b0603f','#a35a3a']],s:[['#9e9a8f','#aaa596'],['#4b4f57','#575a60']],g:[['#a9a497','#b4ae9f','#9d988b'],['#47505a','#525a63']]};
+const STYOF={pyr:'b',nav:'c',rio:'r',oca:'k',mes:'k',par:'k',mon:'s',bie:'s',ceb:'g',gal:'g'};
+const TOWNS=CP.slice(0,-1).filter(c=>c.ko!=='론세스바예스').map(c=>[c.s,c.s===0?9:c.major?(['팜플로나','로그로뇨','부르고스','레온','폰페라다'].includes(c.ko)?30:12):6,STYOF[regT(c.s)]||'k']).concat([[CP[33].s-50,30,'g']]);
+const churches=[];
+TOWNS.forEach(([ts,n,st])=>{const [w,rf]=STY[st];
+ for(let k=0;k<n*2;k++){const s=ts+(R()-.5)*n*2.2;if(s>1546)continue;const side=R()<.5?-1:1,off=7.6+R()*(6+n*1.3),x=pathX(s)+side*off,y=H(x,s)-.2;if(rc(x,s)>.5)continue;const ww=3+R()*2.4,hh=2.6+R()*2.2,dd=3+R()*2.4,ry=yaw(s)+(R()-.5)*.25;
+  add('box',P(x,y,-s,ww,hh,dd,pick(w),ry));add('roof',P(x,y+hh,-s,ww*1.08,1.2+R()*.6,dd*1.08,pick(rf),ry))}
+ if(n>=6&&![CP[9].s,CP[12].s,CP[20].s].includes(ts))churches.push([ts+3,st])});
+// pallozas
+for(let k=0;k<9;k++){const s=CP[26].s+(R()-.5)*36,side=k%2?1:-1,x=pathX(s)+side*(6+R()*14),y=H(x,s)-.2;add('cyl',P(x,y,-s,3,2.2,3,'#8d8a82'));add('cone10',P(x,y+2.2,-s,3.4,2.6,3.4,'#b09a5e'))}
+// horreos
+for(let k=0;k<55;k++){const s=1295+R()*245,side=R()<.5?-1:1,x=pathX(s)+side*(6+R()*20),y=H(x,s)-.1,ry=yaw(s)+(R()-.5)*.6;const ca=Math.cos(ry),sa=Math.sin(ry);
+ for(const e of[-1.4,1.4])add('box',P(x+sa*e,y,-s+ca*e,1.2,1.3,.5,'#8f8a7c',ry));add('box',P(x,y+1.3,-s,1.3,1.1,3.6,'#b9ab8f',ry));add('roof',P(x,y+2.4,-s,1.7,.8,4,'#4f565d',ry))}
+// spring poppies in fields
+for(let k=0;k<240;k++){const s=140+R()*900,side=R()<.5?-1:1,off=5+R()*50,cx=pathX(s)+side*off;for(let j=0;j<14;j++){const x=cx+(R()-.5)*5,ss=s+(R()-.5)*5;add('box',P(x,H(x,ss)-.02,-ss,.22,.3,.22,pick(['#d8282a','#e0332c','#c41f24'])))}}
+// sheep flocks (Pyrenees, Cebreiro)
+const sheep=(x,s)=>{const y=H(x,s),ry=R()*6.3;add('box',P(x,y,-s,1.1,.8,.75,pick(['#f1efe8','#e7e3d8','#f6f4ee']),ry));add('box',P(x+Math.sin(ry)*.65,y+.45,-s+Math.cos(ry)*.65,.34,.36,.4,'#2b2a28',ry))};
+for(const[a,b,n]of[[-40,110,9],[620,900,6],[1230,1290,5]])for(let f=0;f<n;f++){const s=a+R()*(b-a),side=R()<.5?-1:1,off=14+R()*55;for(let j=0;j<10;j++)sheep(pathX(s)+side*off+(R()-.5)*9,s+(R()-.5)*9)}
+// Galician cows
+for(let k=0;k<34;k++){const s=1300+R()*230,side=R()<.5?-1:1,x=pathX(s)+side*(9+R()*30),y=H(x,s),ry=R()*6.3,c=pick(['#7a4a2a','#8b5a33','#e9e4da']);add('box',P(x,y+.55,-s,1.9,1.1,.95,c,ry));add('box',P(x+Math.sin(ry)*1.1,y+1.05,-s+Math.cos(ry)*1.1,.55,.55,.6,c,ry));for(const e of[-.6,.6])add('box',P(x+Math.sin(ry)*e,y,-s+Math.cos(ry)*e,.8,.55,.7,'#5a3a22',ry))}
+// meseta dovecotes (palomares)
+for(let k=0;k<20;k++){const s=600+R()*420,side=R()<.5?-1:1,x=pathX(s)+side*(12+R()*60),y=H(x,s)-.2;add('cyl',P(x,y,-s,2.3,3,2.3,'#c9a272'));add('cone10',P(x,y+3,-s,2.6,1.3,2.6,'#a85f3c'))}
+// heather on Montes de León
+for(let k=0;k<750;k++){const s=1045+R()*105,side=R()<.5?-1:1,x=pathX(s)+side*(3.5+Math.pow(R(),1.3)*70),r=.4+R()*.7;add('ball',P(x,H(x,s),-s,r,r*.6,r,pick(['#9b5fa8','#b376b0','#7f4f8f','#6e8a4a'])))}
+build();
+
+// churches & cathedrals
+const faceTo=(x,z,s)=>Math.atan2(pathX(s)-x,-s-z);
+churches.forEach(([s,st])=>{const side=s%2<1?1:-1,x=pathX(s)+side*9,y=H(x,s)-.3,g=new THREE.Group(),c=STY[st][0][0],rc=STY[st][1][0];
+ const b=new THREE.Mesh(G.box,lam(c));b.scale.set(5,5,10);g.add(b);const t=new THREE.Mesh(G.box,lam(c));t.scale.set(2.6,10,2.6);t.position.z=4.2;g.add(t);
+ const r=new THREE.Mesh(G.roof,lam(rc));r.scale.set(5.4,2.2,10.6);r.position.y=5;g.add(r);const tr=new THREE.Mesh(G.roof,lam(rc));tr.scale.set(3,2.8,3);tr.position.set(0,10,4.2);g.add(tr);
+ g.position.set(x,y,-s);g.rotation.y=faceTo(x,-s,s);scene.add(g)});
+function gothic(s,side,off,stone){const x=pathX(s)+side*off,y=H(x,s)-.5,g=new THREE.Group(),m=lam(stone);
+ const nave=new THREE.Mesh(G.box,m);nave.scale.set(11,13,28);g.add(nave);const rf=new THREE.Mesh(G.roof,lam('#6c6a66'));rf.scale.set(11.4,5,28.6);rf.position.y=13;g.add(rf);
+ const tr=new THREE.Mesh(G.box,m);tr.scale.set(24,11,7);tr.position.z=-3;g.add(tr);
+ for(const sx of[-4.3,4.3]){const t=new THREE.Mesh(G.box,m);t.scale.set(4,24,4);t.position.set(sx,0,13);g.add(t);const sp=new THREE.Mesh(G.cone,m);sp.scale.set(2.5,13,2.5);sp.position.set(sx,24,13);g.add(sp)}
+ const rose=new THREE.Mesh(new THREE.CircleGeometry(2.4,16),new THREE.MeshBasicMaterial({color:0x3f63b8}));rose.position.set(0,15,14.05);g.add(rose);
+ g.position.set(x,y,-s);g.rotation.y=faceTo(x,-s,s);scene.add(g)}
+gothic(CP[12].s+6,-1,28,'#d8cfbd');gothic(CP[20].s+6,1,26,'#d9c9a7');gothic(CP[9].s+4,1,22,'#c9a77d');
+{// Santiago: Praza do Obradoiro, detailed cathedral and crowd (local frame: -z = toward the cathedral)
+ const s0=1572,py=pathY(s0)+.35,PZ=new THREE.Group();PZ.position.set(pathX(s0),py,-s0);PZ.rotation.y=yaw(s0);scene.add(PZ);plazaG=PZ;
+ const ms=lam('#b9aa8c'),md=lam('#9f9277'),ml=lam('#cbbd9f'),mw=lam('#b3a68c'),mk=lam('#2a2622',false),mslate=lam('#4d535b'),miron=lam('#22252a',false);
+ const glass=new THREE.MeshLambertMaterial({color:0x2e4560,emissive:0x0c1626});
+ const B=(m,x,y,z,sx,sy,sz,ry=0)=>{const o=new THREE.Mesh(G.box,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.y=ry;PZ.add(o);return o};
+ const C=(g,m,x,y,z,sx,sy,sz)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);PZ.add(o);return o};
+ const Pl=(m,x,y,z,w,hh,ry=0)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,hh),m);o.position.set(x,y,z);o.rotation.y=ry;PZ.add(o);return o};
+ // granite paving
+ {const cv=document.createElement('canvas');cv.width=cv.height=256;const c=cv.getContext('2d');c.fillStyle='#7f796f';c.fillRect(0,0,256,256);
+  for(let y=0;y<256;y+=32)for(let x=-64;x<256;x+=64){const off=(y/32)%2?32:0;c.fillStyle=`hsl(36,${5+R()*7}%,${56+R()*10}%)`;c.fillRect(x+off+1,y+1,62,30)}
+  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(26,26);
+  const pv=new THREE.Mesh(new THREE.PlaneGeometry(130,130),new THREE.MeshLambertMaterial({map:t}));pv.rotation.x=-Math.PI/2;pv.position.set(0,0,-30);PZ.add(pv);
+  // kilometre-zero shell stone
+  const sc=document.createElement('canvas');sc.width=sc.height=128;const x=sc.getContext('2d');x.fillStyle='#8d8579';x.beginPath();x.arc(64,64,62,0,7);x.fill();x.strokeStyle='#c99a4a';x.lineWidth=6;x.lineCap='round';
+  for(let a=-70;a<=70;a+=20){const r=a*Math.PI/180;x.beginPath();x.moveTo(64,96);x.lineTo(64+52*Math.sin(r),96-60*Math.cos(r));x.stroke()}
+  const ks=new THREE.Mesh(new THREE.CircleGeometry(1.6,24),new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(sc)}));ks.rotation.x=-Math.PI/2;ks.position.set(0,.04,-22);PZ.add(ks)}
+ // --- cathedral: Obradoiro façade, ~74 m towers, granite with lichen streaks ---
+ const gcv=document.createElement('canvas');gcv.width=gcv.height=128;{const c=gcv.getContext('2d');c.fillStyle='#b3a88f';c.fillRect(0,0,128,128);
+  for(let i=0;i<60;i++){c.fillStyle=`rgba(${70+R()*30},${80+R()*30},${60+R()*20},${.06+R()*.1})`;c.fillRect(R()*128,0,1+R()*5,128*(.4+R()*.6))}
+  c.strokeStyle='rgba(60,55,45,.35)';c.lineWidth=1.2;for(let y=0;y<128;y+=16){c.beginPath();c.moveTo(0,y);c.lineTo(128,y);c.stroke();for(let x=(y/16)%2*16;x<128;x+=32){c.beginPath();c.moveTo(x,y);c.lineTo(x,y+16);c.stroke()}}}
+ const gtex=new THREE.CanvasTexture(gcv);gtex.wrapS=gtex.wrapT=THREE.RepeatWrapping;
+ const TB=(x,y,z,sx,sy,sz,tint)=>{const t=gtex.clone();t.needsUpdate=true;t.repeat.set(Math.max(1,sx/5),Math.max(1,sy/5));const m=new THREE.MeshLambertMaterial({map:t,color:tint||0xffffff});const o=new THREE.Mesh(G.box,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);PZ.add(o);return o};
+ const obel=(x,y,z,s=1)=>{C(G.box,ml,x,y,z,.7*s,.6*s,.7*s);C(G.cone,ml,x,y+.6*s,z,.32*s,2.6*s,.32*s);C(G.ball,ml,x,y+3.4*s,z,.2*s,.2*s,.2*s)};
+ const balus=(x,y,z,w,d)=>{B(ml,x,y,z,w,.35,d);for(let k=0;k<Math.floor(w/0.9);k++)C(G.cyl,ml,x-w/2+.45+k*.9,y+.35,z+d/2-.15,.12,.7,.12);B(ml,x,y+1.05,z+d/2-.15,w,.22,.35)};
+ // body of the church behind
+ TB(0,0,-112,34,32,72,0xd8d2c4);B(mslate,0,32,-112,34.6,1.4,72.6);TB(0,0,-118,74,26,20,0xd8d2c4);B(mslate,0,26,-118,74.6,1.2,20.6);
+ C(G.cyl,ms,0,32,-118,7,9,7);for(let k=0;k<8;k++){const a=k/8*6.283;Pl(mk,Math.sin(a)*7.05,36.5,-118+Math.cos(a)*7.05,1.4,4,a)}C(G.cone10,md,0,41,-118,7.4,9,7.4);C(G.cyl,ms,0,50,-118,1.4,3,1.4);C(G.cone10,md,0,53,-118,1.6,3,1.6);
+ for(const sx of[-34,34]){TB(sx,0,-76,22,20,22);B(mslate,sx,20,-76,22.6,1,22.6);for(let k=0;k<4;k++)for(const y of[6,13])Pl(glass,sx+(k-1.5)*4.6,y,-64.95,1.5,3)}
+ // grand double staircase up to the Pórtico
+ B(ml,0,0,-61,40,7,9);for(let i=0;i<10;i++)B(ml,0,0,-46.5-i*.95,26,(i+1)*.7,.95);
+ for(const e of[-13.3,13.3]){TB(e,0,-51.5,1.2,7.6,10.5);for(let k=0;k<4;k++)obel(e,7.6,-47+k*-3,.8)}
+ balus(-14,7,-57,12,1);balus(14,7,-57,12,1);
+ // central body between the towers
+ TB(0,0,-67,19,44,4);
+ for(const y of[7,19,31])for(const x of[-7.8,-3.3,3.3,7.8]){C(G.cyl,ml,x,y,-64.6,.5,12,.5);C(G.box,ml,x,y+11.6,-64.6,1.3,.6,1.3)}
+ for(const y of[19,31,41])B(ml,0,y,-64.7,20,.9,1.6);
+ Pl(mk,0,10.2,-64.95,3.8,6.4);{const ar=new THREE.Mesh(new THREE.CircleGeometry(1.9,16,0,Math.PI),mk);ar.position.set(0,13.4,-64.94);PZ.add(ar)}
+ Pl(glass,0,25.2,-64.95,6.2,10.6);for(const x of[-5.5,5.5]){Pl(glass,x,25,-64.95,2.2,8.4);Pl(glass,x,13,-64.95,2,5.2);Pl(glass,x,36,-64.95,2,6)}
+ Pl(glass,0,36.4,-64.95,4.6,7.4);
+ balus(0,44,-66,19,4);for(const x of[-9,-4.5,4.5,9])obel(x,45.4,-64.4,1.1);
+ TB(0,44,-67.5,12,9,3);B(ml,0,53,-67,12.8,.8,3.6);for(const x of[-6,6])obel(x,53.8,-65.6,1);
+ {const ar=new THREE.Mesh(new THREE.CircleGeometry(2.2,18),glass);ar.position.set(0,48.4,-65.95);PZ.add(ar)}
+ TB(0,53.8,-67.5,6.5,6,3);B(ml,0,59.8,-67,7.2,.7,3.4);
+ // statue of Santiago peregrino on top, two kings at the corners
+ const statue=(x,y,z,sc)=>{C(G.cyl,ml,x,y,z,.55*sc,2.4*sc,.55*sc);C(G.ball,ml,x,y+2.8*sc,z,.42*sc,.42*sc,.42*sc);C(G.cyl,ml,x,y+3.15*sc,z,.8*sc,.08*sc,.8*sc);C(G.cyl,ml,x+.7*sc,y,z,.07*sc,3.4*sc,.07*sc)};
+ statue(0,60.5,-66.4,1.4);statue(-9,45.4,-64.2,.9);statue(9,45.4,-64.2,.9);
+ // the twin bell towers (~74 m)
+ for(const sx of[-15,15]){const tz=-70.5;
+  TB(sx,0,tz,11,40,11);for(const e of[-4.4,-1.5,1.5,4.4])B(ml,sx+e,0,tz+5.55,.7,40,.4);for(const e of[-5.55,5.55])B(ml,sx+e,0,tz+5.55,.4,40,.4);
+  for(const y of[20,40])B(ml,sx,y-.6,tz,12,.9,12);for(const y of[11,27,34])Pl(glass,sx,y,tz+5.61,1.8,3.6);
+  balus(sx,40.3,tz,12,12);for(const cx of[-5.6,5.6])for(const cz of[-5.6,5.6])obel(sx+cx,41.6,tz+cz,1.2);
+  TB(sx,41.5,tz,8.6,12,8.6);for(const f of[[0,4.33,0],[4.33,0,Math.PI/2],[-4.33,0,-Math.PI/2]])Pl(mk,sx+f[0],47.5,tz+f[1]+(f[1]?.02:0),2.8,7,f[2]);
+  for(const cx of[-4.6,4.6])for(const cz of[-4.6,4.6])C(G.cyl,ml,sx+cx,41.5,tz+cz,.45,12,.45);B(ml,sx,53.4,tz,10,.9,10);for(const cx of[-4.6,4.6])for(const cz of[-4.6,4.6])obel(sx+cx,54.3,tz+cz,.9);
+  TB(sx,54.3,tz,6.4,8,6.4);Pl(mk,sx,58.4,tz+3.23,1.8,4.6);B(ml,sx,62.3,tz,7.2,.7,7.2);for(const cx of[-3.3,3.3])for(const cz of[-3.3,3.3])obel(sx+cx,63,tz+cz,.7);
+  C(G.cyl,ms,sx,63,tz,2.4,5,2.4);for(let k=0;k<8;k++){const a=k/8*6.283;Pl(mk,sx+Math.sin(a)*2.42,65.5,tz+Math.cos(a)*2.42,.9,2.8,a)}
+  C(G.cone10,md,sx,68,tz,2.8,4.8,2.8);C(G.cyl,ms,sx,72.6,tz,.8,1.8,.8);C(G.cone10,md,sx,74.4,tz,.9,1.4,.9);C(G.ball,ml,sx,76,tz,.4,.4,.4);B(miron,sx,76.3,tz,.16,1.8,.16);B(miron,sx,77.4,tz,1,.16,.16)}
+ // Hostal dos Reis Católicos (left), San Xerome (right), Pazo de Raxoi (behind)
+ B(mw,-46,0,-30,10,13,56);C(G.roof,mslate,-46,13,-30,10.6,3,56.6);
+ for(let z=-54;z<=-6;z+=4)for(const y of[3.6,8.6])if(Math.abs(z+30)>3)Pl(mk,-40.95,y,z,1.2,2,Math.PI/2);
+ Pl(ml,-40.94,4.5,-30,5,9,Math.PI/2);Pl(mk,-40.9,2.4,-30,2.4,4.8,Math.PI/2);
+ B(mw,46,0,-34,10,11,40);C(G.roof,mslate,46,11,-34,10.6,2.6,40.6);for(let z=-50;z<=-18;z+=4)for(const y of[3.4,7.6])Pl(mk,40.95,y,z,1.1,1.9,-Math.PI/2);Pl(mk,40.9,2.2,-34,2.2,4.4,-Math.PI/2);
+ {const rx=lam('#bdb39f');B(rx,-22.5,0,31,39,15,12);B(rx,22.5,0,31,39,15,12);B(rx,0,9,31,6,6,12);C(G.roof,mslate,0,15,31,84.4,2.4,12.4);}
+ for(let x=-40;x<=40;x+=4){if(Math.abs(x)<4)continue;C(G.cyl,ml,x,0,24.6,.45,6.2,.45);if(Math.abs(x)<40){Pl(mk,x+2,9.6,24.95,1.3,2.2,Math.PI);Pl(mk,x+2,12.6,24.95,1.2,1.6,Math.PI)}}
+ B(ml,0,6.2,24.6,84,.9,1.2);{const pd=new THREE.Mesh(G.roof,ml);pd.scale.set(16,4.2,1.4);pd.position.set(0,15,25.3);PZ.add(pd)}C(G.cyl,ml,0,19.2,25.4,.5,2,.5);
+ // lamp posts
+ const glow=new THREE.MeshBasicMaterial({color:0xffdc96});
+ for(const[x,z]of[[-34,-10],[-34,-30],[-34,-50],[34,-14],[34,-34],[34,-54],[-18,16],[18,16]]){C(G.cyl,miron,x,0,z,.13,4.6,.13);B(miron,x,4.6,z,.6,.8,.6);C(G.ball,glow,x,5,z,.24,.24,.24)}
+ // pigeons
+ for(let k=0;k<60;k++){const cx=(R()-.5)*50,cz=-8-R()*38;B(lam('#7d8088'),cx,0,cz,.22,.2,.36,R()*6)}
+ // --- crowd (instanced) ---
+ const parts={cyl:[],box:[],head:[]};
+ const pp=(k,ox,oz,ry,lx,ly,lz,sx,sy,sz,c)=>{const cs=Math.cos(ry),sn=Math.sin(ry);parts[k].push([ox+lx*cs+lz*sn,ly,oz-lx*sn+lz*cs,sx,sy,sz,ry,c])};
+ const SH=['#c94a3a','#3a8f6a','#e3b23c','#7a4fa0','#f0ece2','#2f6f9f','#b85c8a','#e07b39','#1e2a44','#6aa3c9','#d6d1c4','#9b2d3a'],SK=['#e9c4a0','#d7a77f','#b98563','#8a5a3c','#f1d2b6'],PA=['#3b3f47','#5a4a3a','#2b3a55','#6b6b6b','#c4b59a'],PK=['#3c4a5c','#7c3b2a','#2f5d3a','#d07a2c','#555','#2f6f9f','#b33'];
+ function person(x,z,ry,pose){PPL.push([x,z,pose===2?.9:.55]);const sh=pick(SH),sk=pick(SK),pa=pick(PA),pk=pick(PK),bag=R()<.65;
+  if(pose===0){pp('box',x,z,ry,0,.42,0,.42,.84,.24,pa);pp('cyl',x,z,ry,0,1.22,0,.28,.76,.28,sh);pp('head',x,z,ry,0,1.8,0,.2,.21,.2,sk);if(bag)pp('box',x,z,ry,0,1.3,.3,.48,.62,.28,pk)}
+  else if(pose===1){pp('box',x,z,ry,0,.12,-.36,.42,.24,.76,pa);pp('cyl',x,z,ry,0,.6,.05,.28,.72,.28,sh);pp('head',x,z,ry,0,1.16,.05,.2,.21,.2,sk);if(bag)pp('box',x,z,ry,.75,.32,.25,.48,.62,.3,pk)}
+  else{pp('box',x,z,ry,0,.16,0,.56,.32,.95,sh);pp('box',x,z,ry,0,.12,-.95,.44,.24,1,pa);pp('head',x,z,ry,0,.22,.68,.2,.2,.21,sk);pp('box',x,z,ry,0,.18,1.05,.5,.36,.36,pk)}}
+ const ok=(x,z)=>!(Math.abs(x)<14&&z<-44)&&!(Math.abs(x)<2.8&&z>-14)&&Math.abs(x)<36&&z>-56&&z<20;
+ for(let g=0;g<46;g++){const cx=(R()-.5)*66,cz=-52+R()*68;if(!ok(cx,cz))continue;const n=2+Math.floor(R()*6),pose=R()<.45?0:R()<.75?1:2,face=R()<.55;
+  for(let i=0;i<n;i++){const a=i/n*6.283+R()*.4,rr=pose===2?1.6+R():1+R()*.8,x=cx+Math.cos(a)*rr,z=cz+Math.sin(a)*rr;if(!ok(x,z))continue;
+   const ry=face?(R()-.5)*.6:Math.atan2(cx-x,cz-z)+Math.PI;person(x,z,pose===2?R()*6.3:ry,pose===2?2:(R()<.85?pose:1-pose))}}
+ for(let k=0;k<70;k++){const x=(R()-.5)*66,z=-50+R()*44;if(ok(x,z))person(x,z,(R()-.5)*.7,R()<.6?1:R()<.5?0:2)} // many sit facing the facade
+ // tour-group umbrellas & a bagpiper
+ for(const[x,z,c]of[[-20,-30,'#d8282a'],[16,-22,'#f6c623'],[-6,-36,'#1c4aa0']]){person(x,z,0,0);C(G.cyl,miron,x+.3,1.4,z-.1,.03,1.6,.03);C(G.cone10,lam(c,false),x+.3,2.9,z-.1,.9,.5,.9)}
+ person(-16,-50,.4,0);C(G.ball,lam('#a3252c'),-15.7,1.35,-50.3,.35,.3,.35);for(const d of[-.2,0,.2])B(miron,-15.6+d,1.4,-50.2,.05,.9,.05);
+ const geo={cyl:new THREE.CylinderGeometry(1,1,1,8),box:new THREE.BoxGeometry(1,1,1),head:new THREE.SphereGeometry(1,8,6)};
+ for(const k in parts){const L2=parts[k],m=new THREE.InstancedMesh(geo[k],new THREE.MeshLambertMaterial({color:0xffffff}),L2.length);
+  L2.forEach((p,i)=>{dummy.position.set(p[0],p[1],p[2]);dummy.rotation.set(0,p[6],0);dummy.scale.set(p[3],p[4],p[5]);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);m.setColorAt(i,col.set(p[7]))});
+  m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;PZ.add(m)}
+ // pilgrims arriving and wandering across the square
+ for(let k=0;k<10;k++){const p=makePilgrim(pick(SH),pick(PK),pick(PA));PZ.add(p.g);const a=k/10*6.28;p.g.position.set(Math.cos(a)*2.2+8,0,Math.sin(a)*2.2-24);p.g.rotation.y=Math.atan2(Math.cos(a),Math.sin(a));p.ph=R()*6;plazaJumpers.push(p)}
+ for(let k=0;k<26;k++){const b=new THREE.Mesh(G.box,lam('#7d8088',false));b.scale.set(.25,.18,.45);b.visible=false;PZ.add(b);flock.push({m:b,a:R()*6.28,r:3+R()*8,v:.6+R()*.8,y0:R()*2,cx:(R()-.5)*30,cz:-14-R()*24})}
+ facadeLight=new THREE.DirectionalLight(0xffd2a0,0);facadeLight.position.copy(PZ.localToWorld(new THREE.Vector3(-30,40,30)));facadeLight.target.position.copy(PZ.localToWorld(new THREE.Vector3(0,15,-62)));scene.add(facadeLight,facadeLight.target);
+ for(let k=0;k<14;k++){const p=makePilgrim(pick(SH),pick(PK),pick(PA));PZ.add(p.g);p.cx=(R()-.5)*44;p.cz=-14-R()*30;p.rad=3+R()*9;p.a=R()*6.3;p.w=(R()<.5?-1:1)*(.08+R()*.08);plazaWalkers.push(p)}
+}
+
+// Alto del Perdón iron pilgrims
+{const s=163,m=lam('#2e2a28');for(let k=0;k<7;k++){const ss=s+k*1.6,x=pathX(ss)-4.2,y=H(x,ss),g=new THREE.Group(),hh=1.6+R()*.5;
+ const b=new THREE.Mesh(G.box,m);b.scale.set(.12,hh,.7);g.add(b);const hd=new THREE.Mesh(G.box,m);hd.scale.set(.12,.35,.35);hd.position.y=hh;g.add(hd);if(k%2){const st=new THREE.Mesh(G.box,m);st.scale.set(.08,hh*1.1,.08);st.position.z=-.55;g.add(st)}
+ g.position.set(x,y,-ss);g.rotation.y=yaw(ss)+Math.PI/2;scene.add(g)}}
+// red cliffs of Nájera
+{const m=lam('#b5533a'),m2=lam('#c86b47');for(let k=0;k<12;k++){const s=CP[8].s-12+k*3.2,x=pathX(s)+27+R()*10,y=H(x,s)-2,c=new THREE.Mesh(G.mtn,k%2?m:m2);c.scale.set(6+R()*5,12+R()*10,6+R()*5);c.position.set(x,y,-s);c.rotation.y=R()*3;scene.add(c)}}
+// Ponferrada Templar castle
+{const s=CP[24].s+3,x=pathX(s)-34,y=H(x,s)-.5,g=new THREE.Group(),m=lam('#9c8f7a'),m2=lam('#8a7e6a');
+ for(const[wx,wz,sx,sz]of[[0,-9,22,1.4],[0,9,22,1.4],[-11,0,1.4,18],[11,0,1.4,18]]){const w=new THREE.Mesh(G.box,m);w.scale.set(sx,7,sz);w.position.set(wx,0,wz);g.add(w);
+  const n=Math.floor(Math.max(sx,sz)/2.2);for(let i=0;i<n;i++){const c=new THREE.Mesh(G.box,m2);c.scale.set(sx>sz?1:1.5,1.1,sx>sz?1.5:1);const t=(i+.5)/n-.5;c.position.set(wx+(sx>sz?t*sx:0),7,wz+(sx>sz?0:t*sz));g.add(c)}}
+ for(const[tx,tz]of[[-11,-9],[11,-9],[-11,9],[11,9],[0,9]]){const t=new THREE.Mesh(G.cyl,m2);t.scale.set(2.4,11,2.4);t.position.set(tx,0,tz);g.add(t)}
+ const keep=new THREE.Mesh(G.box,m);keep.scale.set(6,14,6);g.add(keep);
+ g.position.set(x,y,-s);g.rotation.y=faceTo(x,-s,s);scene.add(g)}
+// rivers and stone bridges (Puente la Reina, Hospital de Órbigo, Portomarín)
+{const water=new THREE.MeshLambertMaterial({color:0x4f86a8,transparent:true,opacity:.88}),stone=lam('#9e9381');
+ for(const[c,w,dp,len]of RIV){const T=tang(c),y0=pathY(c);
+  const wp=new THREE.Mesh(new THREE.PlaneGeometry(700,w*2.6),water);wp.rotation.x=-Math.PI/2;wp.position.set(pathX(c),y0-dp*.6,-c);scene.add(wp);
+  const g=new THREE.Group();const deck=new THREE.Mesh(G.box,stone);deck.scale.set(4.4,1,len);deck.position.y=-.85;g.add(deck);
+  for(const e of[-2.1,2.1]){const pa=new THREE.Mesh(G.box,stone);pa.scale.set(.4,.7,len);pa.position.set(e,.1,0);g.add(pa)}
+  const n=Math.max(2,Math.round(len/5));for(let i=0;i<=n;i++){const pi=new THREE.Mesh(G.box,stone);pi.scale.set(4,dp+1.5,1.4);pi.position.set(0,-dp-1.6,(i/n-.5)*len*.9);g.add(pi)}
+  g.position.set(pathX(c),y0+.1,-c);g.rotation.y=Math.atan2(-T.x,-T.z);scene.add(g)}}
+// --- real landmarks along the way ---
+const ACTS=[]; // interactive spots {s, label, fn}
+// Irache wine fountain (Bodegas Irache, Ayegui)
+{const s=sAt(114),x=pathX(s)+3.4,y=H(x,s),g=new THREE.Group(),st=lam('#a99a80');const w=new THREE.Mesh(G.box,st);w.scale.set(3.6,2.4,.6);g.add(w);
+ for(const e of[-.7,.7]){const t=new THREE.Mesh(G.cyl,lam(e<0?'#7a1f2b':'#c0c4c8',false));t.scale.set(.12,.12,.4);t.rotation.x=Math.PI/2;t.position.set(e,1.2,.45);g.add(t)}
+ const sh=new THREE.Mesh(G.box,lam('#8a5a33'));sh.scale.set(4,.3,.9);sh.position.y=2.4;g.add(sh);g.position.set(x,y,-s);g.rotation.y=faceTo(x,-s,s);scene.add(g)}
+ACTS.push({s:sAt(114),label:'와인 샘에서 한 모금',fn(){this.done=true;st=Math.min(1,st+.15);drinkWine('이라체 와인 샘','Fuente del Vino · 무료','#6e1426');toast('이라체 와인 샘','수도꼭지를 돌리니 레드 와인이 졸졸. 조개껍데기에 받아 한 모금!')}});
+// San Antón convent arch over the road
+{const s=sAt(317),t=tang(s),g=new THREE.Group(),m=lam('#b9a586');for(const e of[-3,3]){const p=new THREE.Mesh(G.box,m);p.scale.set(1.6,9,2.4);p.position.x=e;g.add(p)}
+ const a=new THREE.Mesh(G.box,m);a.scale.set(7.6,2.4,2.4);a.position.y=7.6;g.add(a);const ruin=new THREE.Mesh(G.box,m);ruin.scale.set(1.2,12,8);ruin.position.set(-4,0,-5);g.add(ruin);const r2=new THREE.Mesh(G.box,m);r2.scale.set(1.2,7,6);r2.position.set(4.2,0,-4);g.add(r2);
+ g.position.set(pathX(s),pathY(s),-s);g.rotation.y=Math.atan2(-t.x,-t.z);scene.add(g)}
+// Castrojeriz castle on its hill
+{const s=sAt(322),x=pathX(s)+38,y=H(x,s)-2,hill=new THREE.Mesh(G.mtn,lam('#9f9a5a'));hill.scale.set(26,20,26);hill.position.set(x,y,-s);scene.add(hill);
+ const m=lam('#a8957a');for(const[cx,cz,sx,sz]of[[0,-4,9,1.2],[0,4,9,1.2],[-4.5,0,1.2,9],[4.5,0,1.2,6]]){const w=new THREE.Mesh(G.box,m);w.scale.set(sx,4+R()*2,sz);w.position.set(x+cx,y+18.5,-s+cz);scene.add(w)}
+ const tw=new THREE.Mesh(G.cyl,m);tw.scale.set(2,7,2);tw.position.set(x-4,y+18.5,-s-4);scene.add(tw)}
+// Canal de Castilla beside the path before Frómista
+{const a=sAt(340),b=sAt(346),wm=new THREE.MeshLambertMaterial({color:0x4f86a8});for(let s=a;s<b;s+=2){const t=tang(s),x=pathX(s)+(-t.z)*6,z=-s+t.x*6;const w=new THREE.Mesh(new THREE.PlaneGeometry(3.4,2.3),wm);w.rotation.x=-Math.PI/2;w.rotation.z=yaw(s);w.position.set(x,pathY(s)-.05,z);scene.add(w);
+  for(const e of[-2.1,2.1]){const bk=new THREE.Mesh(G.box,lam('#b8ab8c'));bk.scale.set(.4,.35,2.3);bk.position.set(x+(-t.z)*e,pathY(s)-.2,z+t.x*e);bk.rotation.y=yaw(s);scene.add(bk)}}}
+// Roncesvalles: the collegiate church and pilgrim hostel, grey metal roofs, nothing else
+{const s=CP[1].s+2,side=-1,t=tang(s),x=pathX(s)+(-t.z)*side*12,z=-s+t.x*side*12,g=new THREE.Group(),m=lam('#a9a497'),r=lam('#6b7480');
+ const hall=new THREE.Mesh(G.box,m);hall.scale.set(10,7,30);g.add(hall);const hr=new THREE.Mesh(G.roof,r);hr.scale.set(10.6,4,30.6);hr.position.y=7;g.add(hr);
+ const ch=new THREE.Mesh(G.box,m);ch.scale.set(9,9,14);ch.position.set(-13,0,-6);g.add(ch);const cr=new THREE.Mesh(G.roof,r);cr.scale.set(9.6,4,14.6);cr.position.set(-13,9,-6);g.add(cr);
+ const tw=new THREE.Mesh(G.box,m);tw.scale.set(4,15,4);tw.position.set(-13,0,3);g.add(tw);const tr=new THREE.Mesh(G.roof,r);tr.scale.set(4.4,4,4.4);tr.position.set(-13,15,3);g.add(tr);
+ g.position.set(x,H(x,s)-.3,z);g.rotation.y=yaw(s);scene.add(g)}
+// Gaudí's Episcopal Palace in Astorga
+{const s=CP[22].s+3,x=pathX(s)+20,y=H(x,s)-.4,g=new THREE.Group(),m=lam('#d9d6cf'),r=lam('#5b6570');const b=new THREE.Mesh(G.box,m);b.scale.set(12,10,10);g.add(b);
+ for(const[cx,cz]of[[-6,-5],[6,-5],[-6,5],[6,5]]){const t=new THREE.Mesh(G.cyl,m);t.scale.set(1.6,12,1.6);t.position.set(cx,0,cz);g.add(t);const c=new THREE.Mesh(G.cone10,r);c.scale.set(1.9,4,1.9);c.position.set(cx,12,cz);g.add(c)}
+ const rf=new THREE.Mesh(G.roof,r);rf.scale.set(12.4,4,10.4);rf.position.y=10;g.add(rf);g.position.set(x,y,-s);g.rotation.y=faceTo(x,-s,s);scene.add(g)}
+// Galicia border marker & km-100 mojón
+function bigMark(s,side,label,sub,col){const cv=document.createElement('canvas');cv.width=256;cv.height=320;const c=cv.getContext('2d');c.fillStyle=col;c.fillRect(0,0,256,320);c.fillStyle='#1c4aa0';c.fillRect(48,30,160,120);c.strokeStyle='#f6c623';c.lineWidth=9;c.lineCap='round';
+ for(let a=-70;a<=70;a+=23){const r=a*Math.PI/180;c.beginPath();c.moveTo(70,90);c.lineTo(70+110*Math.cos(r),90+60*Math.sin(r));c.stroke()}
+ c.fillStyle='#2b2a28';c.font='bold 64px sans-serif';c.textAlign='center';c.fillText(label,128,230);c.font='28px sans-serif';c.fillText(sub,128,285);
+ const t=tang(s),x=pathX(s)+(-t.z)*side*3,z=-s+t.x*side*3,face=new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(cv)}),g2=lam('#b9b4a8',false);
+ const m=new THREE.Mesh(base(new THREE.BoxGeometry(1.6,2,.8)),[g2,g2,g2,g2,face,g2]);m.position.set(x,H(x,s)-.1,z);m.rotation.y=yaw(s);scene.add(m)}
+bigMark(sAt(608),1,'GALICIA','갈리시아','#cfc9bb');bigMark(sAt(663.7),-1,'K. 100','산티아고까지 100km','#d8d3c6');
+// Cruz de Ferro
+{const s=1104,x=pathX(s)+6.2,y=H(x,s);const mound=new THREE.Mesh(G.mtn,lam('#8a867d'));mound.scale.set(3.4,2.6,3.4);mound.position.set(x,y-.3,-s);scene.add(mound);
+ const pole=new THREE.Mesh(G.box,lam('#6b4a2e'));pole.scale.set(.35,9,.35);pole.position.set(x,y+2,-s);scene.add(pole);
+ const cr=new THREE.Mesh(G.box,lam('#3b3b3b'));cr.scale.set(1.6,.22,.22);cr.position.set(x,y+10.2,-s);scene.add(cr);const cv=new THREE.Mesh(G.box,lam('#3b3b3b'));cv.scale.set(.22,1.6,.22);cv.position.set(x,y+10.9-.8,-s);scene.add(cv);}
+// roadside bars with terraces
+const BARS=[];
+{const cv=document.createElement('canvas');cv.width=256;cv.height=96;const c=cv.getContext('2d');c.fillStyle='#f6c623';c.fillRect(0,0,256,96);c.fillStyle='#13213d';c.font='bold 64px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('BAR',128,50);
+ const sign=new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(cv)}),wall=lam('#f1ebdd'),roof=lam('#b0603f'),tbl=lam('#e9e6df',false),chair=lam('#c0392b',false),um=[lam('#d8282a',false),lam('#1c4aa0',false),lam('#2e8a57',false)];
+ const NAMES=['Casa Paco','El Peregrino','La Parada','Bar Plaza','Mesón del Camino','Bar Central','La Fuente','Casa Pilar','O Mirador','El Descanso'];
+ const list=CP.slice(1,33).map(c=>c.s+5).concat(CP.slice(1,33).map((c,k)=>(c.s+CP[k+2].s)/2)).concat([sAt(7.8)]).sort((a,b)=>a-b);
+ list.forEach((bs,i)=>{if(RIV.some(r=>Math.abs(r[0]-bs)<12))bs+=14;const side=i%2?1:-1,t=tang(bs),nx=-t.z*side,nz2=t.x*side,y=pathY(bs)+.2,g=new THREE.Group();
+  const bx=pathX(bs)+nx*8.5,bz=-bs+nz2*8.5;g.position.set(bx,H(bx,bs)-.3,bz);g.rotation.y=Math.atan2(-nx,-nz2);scene.add(g);
+  const b=new THREE.Mesh(G.box,wall);b.scale.set(6,3.8,5);g.add(b);const r=new THREE.Mesh(G.roof,roof);r.scale.set(6.4,1.6,5.4);r.position.y=3.8;g.add(r);
+  const sg=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1),sign);sg.position.set(0,3.1,2.53);g.add(sg);
+  const dr=new THREE.Mesh(new THREE.PlaneGeometry(1.3,2.2),lam('#5a3a22'));dr.position.set(-1.6,1.1,2.52);g.add(dr);
+  const awn=new THREE.Mesh(G.box,um[i%3]);awn.scale.set(6.2,.12,1.4);awn.position.set(0,2.5,3.1);awn.rotation.x=.25;g.add(awn);
+  for(const tx of[-1.4,1.6]){const tg=new THREE.Group();tg.position.set(tx,0,4.3);g.add(tg);const tt=new THREE.Mesh(G.cyl,tbl);tt.scale.set(.5,.75,.5);tg.add(tt);
+   for(const cx of[-.85,.85]){const ch=new THREE.Mesh(G.box,chair);ch.scale.set(.45,.45,.45);ch.position.x=cx;tg.add(ch);const bk=new THREE.Mesh(G.box,chair);bk.scale.set(.45,.5,.08);bk.position.set(cx,.45,cx<0?-.2:.2);bk.rotation.y=Math.PI/2;tg.add(bk)}
+   const pole=new THREE.Mesh(G.cyl,tbl);pole.scale.set(.04,2.3,.04);tg.add(pole);const u=new THREE.Mesh(G.cone10,um[(i+1)%3]);u.scale.set(1.3,.55,1.3);u.position.y=2.1;tg.add(u);
+   if(R()<.7){const sit=new THREE.Group();sit.position.set(.85,0,0);const bd=new THREE.Mesh(G.cyl,lam(pick(['#c94a3a','#3a8f6a','#e3b23c','#2f6f9f']),false));bd.scale.set(.26,.7,.26);bd.position.y=.45;sit.add(bd);const hd=new THREE.Mesh(G.ball,lam('#e9c4a0',false));hd.scale.set(.2,.2,.2);hd.position.y=1.35;sit.add(hd);tg.add(sit);
+    const cup=new THREE.Mesh(G.cyl,lam('#7a2a1a',false));cup.scale.set(.08,.2,.08);cup.position.set(.2,.75,0);tg.add(cup)}}
+  const bp=new THREE.Mesh(G.box,lam('#d07a2c'));bp.scale.set(.5,.65,.3);bp.position.set(.6,0,5.2);g.add(bp);
+  BARS.push({s:bs,name:Math.abs(bs-sAt(7.8))<1?'Refuge Orisson':NAMES[i%NAMES.length],g})})}
+// wind turbines near Alto del Perdón
+const rotors=[];
+for(let k=0;k<7;k++){const s=150+k*5.5,x=pathX(s)-(26+k%2*12),y=H(x,s)-.5,g=new THREE.Group();const tw=new THREE.Mesh(G.trunk,lam('#eef0f2',false));tw.scale.set(.5,18,.5);g.add(tw);
+ const hub=new THREE.Group();hub.position.set(0,18,.9);for(let b=0;b<3;b++){const bl=new THREE.Mesh(G.box,lam('#f4f5f6',false));bl.scale.set(.5,7,.12);bl.rotation.z=b*Math.PI*2/3;hub.add(bl)}g.add(hub);
+ g.position.set(x,y,-s);g.rotation.y=Math.atan2(1,0)+.5;scene.add(g);rotors.push(hub)}
+// markers with shell tiles
+{const cv=document.createElement('canvas');cv.width=cv.height=128;const c=cv.getContext('2d');c.fillStyle='#1c4aa0';c.fillRect(0,0,128,128);c.strokeStyle='#f6c623';c.lineWidth=7;c.lineCap='round';
+ for(let a=-70;a<=70;a+=23){const r=a*Math.PI/180;c.beginPath();c.moveTo(28,64);c.lineTo(28+80*Math.cos(r),64+80*Math.sin(r)*.85);c.stroke()}
+ const tex=new THREE.CanvasTexture(cv);const grey=lam('#c9c6bd',false),face=new THREE.MeshLambertMaterial({map:tex});
+ const mg=base(new THREE.BoxGeometry(.6,1.15,.38));
+ for(let s=8;s<1560;s+=30){const side=(Math.round(s/30)%2)?1:-1,t=tang(s),x=pathX(s)+(-t.z)*side*2.5,z=-s+t.x*side*2.5;const m=new THREE.Mesh(mg,[grey,grey,grey,grey,face,grey]);m.position.set(x,H(x,s)-.1,z);m.rotation.y=yaw(s);scene.add(m)}}
+// clouds
+const clouds=[];
+for(let i=0;i<34;i++){const g=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x8899aa,emissiveIntensity:.35,flatShading:true});const n=3+Math.floor(R()*3);
+ for(let k=0;k<n;k++){const b=new THREE.Mesh(G.ball,m);const r=5+R()*6;b.scale.set(r,r*.6,r);b.position.set(k*7-n*3.5,R()*2,R()*6);g.add(b)}
+ const s=-100+R()*(L+200);g.position.set(pathX(s)+(R()-.5)*420,65+R()*35,-s);scene.add(g);clouds.push(g)}
+// rain
+const RN=1400,rp=new Float32Array(RN*6);
+for(let i=0;i<RN;i++){const x=(R()-.5)*80,y=R()*45,z=(R()-.5)*80;rp.set([x,y,z,x+.1,y+1,z],i*6)}
+const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.BufferAttribute(rp,3));
+const rmat=new THREE.LineBasicMaterial({color:0xdfe8ee,transparent:true,opacity:0});const rain=new THREE.LineSegments(rg,rmat);rain.frustumCulled=false;scene.add(rain);
+
+// pilgrims
+function makePilgrim(shirt,pack,pants){const g=new THREE.Group(),m=c=>lam(c,false);
+ const lg=new THREE.BoxGeometry(.22,.8,.22);lg.translate(0,-.4,0);const lL=new THREE.Mesh(lg,m(pants));lL.position.set(-.14,.82,0);const lR=new THREE.Mesh(lg,m(pants));lR.position.set(.14,.82,0);
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(.26,.3,.75,8),m(shirt));body.position.y=1.2;
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),m('#e9c4a0'));head.position.y=1.78;
+ const brim=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.04,12),m('#efe4c8'));brim.position.y=1.9;const crown=new THREE.Mesh(new THREE.CylinderGeometry(.17,.2,.16,10),m('#efe4c8'));crown.position.y=1.98;
+ const pk=new THREE.Mesh(new THREE.BoxGeometry(.5,.66,.3),m(pack));pk.position.set(0,1.28,.3);
+ const sh=new THREE.Mesh(new THREE.CircleGeometry(.11,10),m('#fff6e0'));sh.position.set(0,1.34,.452);
+ const st=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,1.5,5),m('#7a5634'));st.position.set(.4,.8,-.18);
+ const ag=new THREE.BoxGeometry(.12,.6,.12);ag.translate(0,-.3,0);const aL=new THREE.Mesh(ag,m(shirt));aL.position.set(-.36,1.52,0);const aR=new THREE.Mesh(ag,m(shirt));aR.position.set(.36,1.52,0);
+ g.add(lL,lR,body,head,brim,crown,pk,sh,st,aL,aR);scene.add(g);return{g,lL,lR,aL,aR,st,ph:R()*6}}
+const player=makePilgrim('#1c4aa0','#e8892b','#3b3f47');
+{const cv=document.createElement('canvas');cv.width=160;cv.height=110;const c=cv.getContext('2d');c.fillStyle='#efe4c6';c.fillRect(0,0,160,110);['#1c4aa0','#b3262e','#2e7d4f','#6a3fa0','#8a4b1f','#116b78'].forEach((col,k)=>{c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(22+(k%3)*58,30+Math.floor(k/3)*50,18,0,7);c.stroke()});c.strokeStyle='#bba878';c.lineWidth=2;for(const x of[53,107]){c.beginPath();c.moveTo(x,0);c.lineTo(x,110);c.stroke()}
+ credProp=new THREE.Mesh(new THREE.PlaneGeometry(.62,.42),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),side:THREE.DoubleSide}));credProp.position.set(0,1.45,-.42);credProp.rotation.y=Math.PI;credProp.visible=false;player.g.add(credProp)}
+const blob=new THREE.Mesh(new THREE.CircleGeometry(.6,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.22,depthWrite:false}));blob.rotation.x=-Math.PI/2;scene.add(blob);
+const others=[];const FROM=['이탈리아','독일','캐나다','대만','브라질','아일랜드','스페인','한국','프랑스','호주','미국','폴란드'];
+for(let i=0;i<46;i++){const cols=[pick(['#c94a3a','#3a8f6a','#e3b23c','#7a4fa0','#e9e4d8','#2f6f9f','#b85c8a']),pick(['#3c4a5c','#7c3b2a','#2f5d3a','#d07a2c','#555']),pick(['#3b3f47','#5a4a3a','#2b3a55'])];const p=makePilgrim(...cols);p.cols=cols;p.s=R()*L;p.v=2.2+R()*1.8;p.o=(R()-.5)*1.8;p.from=pick(FROM);p.greet=-99;others.push(p)}
+
+// ---------- state & input ----------
+var lastGreet=-1e9,walkT=0,started=false,cine=0,sarriaNote=false;let day=1,tOff=0,st=1,lowWarn=false,sleeping=false,endShown=false,curAct=null;
+const tgt=()=>CP[Math.min(day,33)],prv=()=>CP[Math.min(day-1,33)];
+let snap=true,s=0,o=0,last=performance.now(),yawOff=0,pitch=0,drag=null,lastReg=0,cruz=false,ending=false;
+const inp={f:0,b:0,l:0,r:0,fast:0,fastT:0};
+const camPos=new THREE.Vector3(pathX(-10),pathY(0)+5,10),look=new THREE.Vector3(pathX(0),pathY(0)+1.5,0);
+camera.position.copy(camPos);
+window.jump=i=>{s=Math.max(0,CP[i].s-2.5);day=Math.min(33,i+1);tOff=0;st=1;endShown=true;todayStamps=0;snap=true;$('card').classList.add('hide');setTimeout(()=>endShown=false,100)};
+const LM=[[163,'용서의 언덕 Alto del Perdón','풍력발전기와 철로 만든 순례자 조형물'],[sAt(89),'푸엔테 라 레이나 다리','11세기 로마네스크 돌다리'],[sAt(113.5),'이라체 와인 샘','보데가스 이라체가 순례자에게 내어주는 물과 와인'],[CP[8].s-8,'나헤라의 붉은 절벽','라 리오하의 붉은 흙이 절벽이 되는 곳'],[CP[9].s-3,'산토 도밍고 대성당의 닭','대성당 안 고딕 닭장에 살아 있는 닭 한 쌍이 살아요'],[sAt(242),'오카 산 숲','떡갈나무와 소나무 숲길'],[sAt(316),'산 안톤 수도원 아치','길이 폐허가 된 아치 아래를 지나가요'],[sAt(324),'모스텔라레스 언덕','카스트로헤리스를 나서면 바로 가파른 오르막'],[sAt(340),'카스티야 운하','운하 옆 둑길을 따라 프로미스타로'],[sAt(368),'마을 없는 17km','카리온부터 그늘도 마을도 거의 없는 직선 길'],[sAt(491),'오스피탈 데 오르비고','중세 기사 이야기가 남은 긴 돌다리'],[sAt(530),'레온 산맥','보랏빛 히스가 덮인 언덕'],[sAt(550),'엘 아세보 내리막','가파른 돌길을 내려가 몰리나세카로'],[CP[24].s,'폰페라다','템플기사단의 성'],[sAt(575),'비에르소 포도밭','멘시아 포도로 유명한 와인 산지'],[sAt(607),'갈리시아 경계석','여기서부터 갈리시아'],[sAt(624),'알토 도 포이오','갈리시아에서 가장 높은 고개 중 하나'],[sAt(663.7),'100km 표지석','산티아고까지 100km. 여기서부터 하루 도장 2개!'],[sAt(670),'미뇨 강 다리','저수지를 건너 포르토마린으로'],[sAt(711),'멜리데','풀포(문어) 요리로 유명한 마을',['풀포 아 페이라','Pulpo a feira','octo','#c0504a']],[1533.5,'몬테 도 고소를 지나','기쁨의 언덕. 저 멀리 대성당 첨탑이 보여요']].map(([s,a,b,sp])=>({s,a,b,sp}));
+const BASE=[{k:'cola',n:'콜라',e:'Coca-Cola',p:2,st:.3,u:'잔',m:'얼음 띄운 콜라 한 잔. 탄산이 목을 시원하게 긁고 내려가요.',ic:'cup'},{k:'tortilla',n:'또르띠야',e:'Tortilla de patatas',p:3.5,st:.5,u:'조각',m:'두툼한 감자 또르띠야 한 조각. 빵도 한 조각 따라 나왔어요.',ic:'tortilla'},{k:'cafe',n:'카페 콘 레체',e:'Café con leche',p:1.6,st:.2,u:'잔',m:'따뜻한 카페 콘 레체 한 잔.',ic:'cup'},{k:'boca',n:'보카디요',e:'Bocadillo de jamón',p:4.5,st:.6,u:'개',m:'하몽 보카디요. 배가 든든해지니 다리에 힘이 돌아와요.',ic:'bread'},{k:'zumo',n:'오렌지 주스',e:'Zumo de naranja',p:2.5,st:.25,u:'잔',m:'그 자리에서 짜 준 오렌지 주스.',ic:'cup'}];
+const WINE={pyr:['나바라 와인','Vino de Navarra','#7a1f2b'],nav:['나바라 와인','Vino de Navarra','#7a1f2b'],rio:['리오하 와인','Rioja tinto','#6e1426'],oca:['리오하 와인','Rioja tinto','#6e1426'],mes:['카스티야 레드 와인','Vino de Castilla y León','#6a1830'],par:['티에라 데 레온 와인','Prieto Picudo','#5a1424'],mon:['비에르소 멘시아','Bierzo Mencía','#5e0f2a'],bie:['비에르소 멘시아','Bierzo Mencía','#5e0f2a'],ceb:['갈리시아 화이트 와인','Ribeiro / Albariño','#e9d97a'],gal:['알바리뇨','Albariño','#e9d97a'],stg:['알바리뇨','Albariño','#e9d97a']};
+const LOCAL={pyr:['핀초스','Pintxos',3,'pintxo','#c94a3a'],nav:['핀초스','Pintxos',3,'pintxo','#c94a3a'],rio:['버섯 꼬치','Champiñones',3,'skewer'],oca:['마늘 수프','Sopa de ajo',4,'soup','#d9a65a'],mes:['마늘 수프','Sopa de ajo',4,'soup','#d9a65a'],par:['세시나 한 접시','Cecina de León',6,'ham'],mon:['코시도 마라가토','Cocido maragato',12,'soup','#b0603a'],bie:['보티요','Botillo',10,'sausage','#8a2a1a'],ceb:['풀포 아 페이라','Pulpo a feira',12,'octo','#c0504a'],gal:['풀포 아 페이라','Pulpo a feira',12,'octo','#c0504a'],stg:['타르타 데 산티아고','Tarta de Santiago',4,'tart']};
+const eur=v=>v.toFixed(2).replace('.',',')+'€';
+const tally={},spent={v:0},barStamps=[];let curBar=null,todayStamps=0,tipsy=0,lastBarStamp=-1;
+const NAMEK={cola:['콜라','잔'],tortilla:['또르띠야','조각'],cafe:['카페 콘 레체','잔'],boca:['보카디요','개'],zumo:['오렌지 주스','잔'],wine:['와인','잔'],local:['그 지방 음식','접시']};
+const tallyText=()=>{const t=Object.keys(NAMEK).filter(k=>tally[k]).map(k=>`${NAMEK[k][0]} ${tally[k]}${NAMEK[k][1]}`);return t.length?t.join(' · ')+(spent.v?` · 모두 ${eur(spent.v)}`:''):''};
+let curMenu=[],barSit=null;
+const tableProp=new THREE.Group();
+const handProp=new THREE.Group();handProp.position.set(0,-.6,-.08);handProp.visible=false;let barItem=null;
+function setTableProp(k,c){fillProp(tableProp,k,c,false);fillProp(handProp,k,c,true);barItem=k&&k!=='rest'?k:null}
+function fillProp(grp,k,c,hand){while(grp.children.length)grp.remove(grp.children[0]);const add2=(geo,col,x,y,z,sx,sy,sz)=>{if(hand&&col==='#ffffff')return;const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:col}));m.position.set(x,hand?0:y,z);m.scale.set(sx,sy,sz);grp.add(m)};
+ if(k==='wine'){add2(G.cyl,c||'#6e1426',0,0,0,.07,.16,.07);add2(G.cyl,'#dddddd',0,-.12,0,.02,.12,.02)}
+ else if(k==='cola'){add2(G.cyl,'#b0121b',0,-.12,0,.07,.24,.07)}
+ else if(k==='tortilla'){add2(G.cyl,'#ffffff',0,-.12,0,.22,.02,.22);add2(G.box,'#f2c95a',0,-.1,0,.16,.08,.12)}
+ else if(k==='cafe'||k==='zumo'){add2(G.cyl,k==='cafe'?'#f4f1ea':'#f39a1e',0,-.12,0,.06,.12,.06)}
+ else if(k==='boca'){add2(G.box,'#d3a15a',0,-.1,0,.32,.08,.1)}
+ else if(k==='local'){add2(G.cyl,'#ffffff',0,-.12,0,.24,.02,.24);add2(G.ball,c||'#c0504a',0,-.06,0,.12,.06,.12)}}
+function sitAtBar(b){barSit={b,until:0};b.g.add(tableProp);player.aR.add(handProp);tableProp.position.set(1.6,.9,4.3);setTableProp(null);snap=true}
+function standUp(){if(!barSit)return;barSit.b.g.remove(tableProp);player.aR.remove(handProp);handProp.visible=false;barItem=null;player.aR.rotation.x=player.aL.rotation.x=0;player.g.children[3].rotation.x=0;barSit=null;player.g.rotation.x=0;player.lL.rotation.x=player.lR.rotation.x=0;snap=true}
+function menuFor(t){const w=WINE[t]||WINE.mes,l=LOCAL[t]||LOCAL.mes;return BASE.concat([{k:'wine',n:w[0],e:w[1]+' · 한 잔',p:2,st:.15,u:'잔',wine:1,m:`${w[0]} 한 잔. 볼이 살짝 달아올라요.`,ic:'wine',c:w[2]},{k:'local',n:l[0],e:l[1],p:l[2],st:.55,u:'접시',m:`${l[0]}. 이 지방에서만 맛볼 수 있는 맛이에요.`,ic:l[3],c:l[4]},{k:'rest',n:'그냥 앉아 쉬기',e:'Descansar',p:0,st:.15,u:'',m:'신발 끈을 풀고 발을 잠깐 쉬게 해 줬어요.'}])}
+function drinkWine(name,es,c){tally.wine=(tally.wine||0)+1;tipsy=Math.min(60,tipsy+25);pop([name,es,'wine',c])}
+$('menu').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;const m=curMenu.find(x=>x.k===b.dataset.k);
+ st=Math.min(1,st+m.st);lowWarn=false;setTableProp(m.k,m.c);if(barSit)barSit.until=performance.now()+6000;if(m.k!=='rest'){tally[m.k]=(tally[m.k]||0)+1;spent.v+=m.p}tOff+=.04;$('barM').hidden=true;
+ if(m.k!=='rest'&&lastBarStamp!==curBar.s){lastBarStamp=curBar.s;barStamps.push([curBar.name,REG[regIdx(curBar.s)][1],day]);todayStamps++;renderStamps()}
+ if(m.wine){tally.wine--;drinkWine(m.n,m.e,m.c);toast(m.n,m.m)}else if(m.k==='local'){pop([m.n,m.e,m.ic,m.c]);toast(m.n,m.m)}else toast(m.n,m.m)});
+$('barBtn').onclick=()=>{if(curAct){curAct.fn();return}if(!curBar)return;curMenu=menuFor(regT(curBar.s));$('menu').innerHTML=curMenu.map(m=>`<button data-k="${m.k}"><b>${m.n}</b><i>${m.e}</i><span>${m.p?eur(m.p):'무료'}<em>체력 +${Math.round(m.st*100)}</em></span></button>`).join('');
+ $('barT').textContent=(/^(Bar|Refuge)/.test(curBar.name)?'':'Bar ')+curBar.name;sitAtBar(curBar);$('barTally').textContent=tallyText()?'지금까지 '+tallyText():'';$('barM').hidden=false};
+const KEYS={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',ShiftLeft:'fast',ShiftRight:'fast'};
+addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.modal:not(#start):not(#dayEnd)').forEach(m=>m.hidden=true);$('card').classList.add('hide')}const k=KEYS[e.code];if(k&&started){inp[k]=1;if(e.code.startsWith('Arrow'))e.preventDefault()}});
+addEventListener('keyup',e=>{const k=KEYS[e.code];if(k)inp[k]=0});
+addEventListener('blur',()=>{inp.f=inp.b=inp.l=inp.r=inp.fast=0});
+function hold(el,key){el.addEventListener('pointerdown',e=>{e.preventDefault();if(!started)return;inp[key]=1;el.classList.add('down');try{el.setPointerCapture(e.pointerId)}catch(_){}});
+ const off=()=>{inp[key]=0;el.classList.remove('down')};['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,off));el.addEventListener('contextmenu',e=>e.preventDefault())}
+hold($('go'),'f');hold($('bk'),'b');
+$('fast').onclick=()=>{inp.fastT^=1;$('fast').setAttribute('aria-pressed',inp.fastT?'true':'false')};
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};try{canvas.setPointerCapture(e.pointerId)}catch(_){}});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;if(roaming)roamP.h-=(e.clientX-drag.x)*.006;else yawOff-=(e.clientX-drag.x)*.006;pitch=Math.max(-2.5,Math.min(7,pitch+(e.clientY-drag.y)*.02));drag={x:e.clientX,y:e.clientY}});
+['pointerup','pointercancel'].forEach(t=>canvas.addEventListener(t,()=>drag=null));
+$('startBtn').onclick=()=>{$('start').hidden=true;started=true;setTimeout(()=>$('help').classList.add('gone'),12000);last=performance.now();try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}};
+$('again').onclick=()=>{$('comp').hidden=true;stamped.clear();ending=false;cruz=false;LM.forEach(l=>l.seen=false);for(const k in tally)delete tally[k];spent.v=0;barStamps.length=0;tasted.length=0;jump(0);s=0;day=1;roamP.init=false;renderStamps();endCine();if(mode)exitMode();$('plazaUI').hidden=true};
+
+const EVE=['배낭을 내려놓고 샤워하고 빨래를 널었어요.','오늘 만난 얼굴들과 한 테이블에 앉았어요.','발을 주무르며 내일 걸을 길을 지도에서 확인했어요.','알베르게 마당에 앉아 해가 지는 걸 오래 바라봤어요.'];
+const MORN=['새벽, 헤드랜턴 불빛 사이로 다시 배낭을 메요.','어제의 물집이 조금 욱신거려요. 그래도 신발 끈을 묶어요.','창밖이 밝아 와요. 오늘도 노란 화살표를 따라가요.','카페 콘 레체 한 잔으로 하루를 시작해요.'];
+function showDayEnd(i){endShown=true;const cp=CP[i],wn=WINE[regT(cp.s)]||WINE.mes;$('deT').textContent=`Day ${day} · ${cp.ko} 도착`;$('deStamp').innerHTML=stampSVG(cp,true);$('deD').textContent=cp.d+(SPEC[i]?' 이 마을의 맛은 '+SPEC[i][0]+'.':'');
+ tally.wine=(tally.wine||0)+1;
+ let t=`오늘 ${(cp.km-prv().km).toFixed(1)}km를 걸었어요. ${pick(EVE)} 저녁은 순례자 메뉴와 ${wn[0]} 한 잔.`;
+ if(day>=29)t+=todayStamps>=2?` 오늘 도장 ${todayStamps}개, 사리아부터의 규칙(하루 2개)도 지켰어요.`:` 오늘 도장이 ${todayStamps}개예요. 사리아부터는 하루 2개 이상 필요하니 내일은 바르에서 하나 더 받아요.`;
+ $('deS').textContent=t;$('card').classList.add('hide');$('dayEnd').hidden=false}
+$('endDay').hidden=true;
+$('sleep').onclick=()=>{$('dayEnd').hidden=true;sleeping=true;$('nTitle').textContent=`Day ${day+1}`;$('nSub').textContent=pick(MORN)+(CP[day+1]?` 오늘의 목적지는 ${CP[day+1].ko}, ${(CP[day+1].km-CP[day].km).toFixed(1)}km.`:'');$('night').classList.add('on');
+ setTimeout(()=>{day++;tOff=0;st=1;lowWarn=false;endShown=false;todayStamps=0;tipsy=0;snap=true;$('night').classList.remove('on');setTimeout(()=>sleeping=false,600)},2800)};
+// ---------- Santiago: arrival, bells, plaza moments ----------
+var AC=null;
+function bells(){try{if(!AC)return;const t0=AC.currentTime+.1;[0,1.2,2.4,3.6,4.6,5.6,6.6].forEach((d,k)=>{const f=[392,330,294,262,330,294,392][k];[[1,.16],[2.76,.07],[5.4,.035],[.5,.08]].forEach(([m,a])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f*m;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(a,t0+d+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+d+3.4);o.connect(g);g.connect(AC.destination);o.start(t0+d);o.stop(t0+d+3.5)})})}catch(e){}}
+const V=(x,y,z)=>plazaG.localToWorld(new THREE.Vector3(x,y,z));
+function startCine(){cine=performance.now();document.body.classList.add('cine');$('card').classList.add('hide');bells();flock.forEach(f=>f.m.visible=true);
+ $('arriveSub').textContent=`Day ${day} · 약 764km · 도장 ${stamped.size+barStamps.length}개`;setTimeout(()=>$('arrive').classList.add('on'),1800);setTimeout(()=>$('arrive').classList.remove('on'),8200)}
+function endCine(){if(!cine)return;cine=0;document.body.classList.remove('cine');$('arrive').classList.remove('on');flock.forEach(f=>f.m.visible=false);if(ending){$('plazaUI').hidden=false;setTimeout(()=>pop(SPEC[33]),400)}snap=true}
+let mode=null,modeT=0,capReq=false,capCap='';
+const HUGLINES=f=>[[`${f[0]?f[0].from:'캐나다'}에서 온 친구가 달려와 꼭 안아 줘요`,'¡Lo hicimos! 우리가 해냈어!'],[`${f[1]?f[1].from:'대만'} 친구는 웃다가 울어요`,'피레네 첫날 기억나? 그때 진짜 힘들었는데'],['다 같이 크레덴시알을 펼쳐 도장을 세어 봐요','물집, 와인, 또르띠야, 그리고 우리'],['광장 어딘가에서 가이타(백파이프) 소리가 들려요','¡Buen Camino! 이제 정말 끝이야']];
+function spawnFriends(){friendMeshes.forEach(f=>f.g.parent&&f.g.parent.remove(f.g));friendMeshes.length=0;
+ const list=friends.length?friends:[{cols:['#c94a3a','#3c4a5c','#3b3f47'],from:'캐나다'},{cols:['#3a8f6a','#d07a2c','#2b3a55'],from:'대만'},{cols:['#e3b23c','#2f5d3a','#5a4a3a'],from:'이탈리아'},{cols:['#7a4fa0','#555','#3b3f47'],from:'독일'}];
+ list.slice(0,6).forEach((f,i)=>{const p=makePilgrim(...f.cols);plazaG.add(p.g);p.i=i;friendMeshes.push(p)});return list}
+function setMode(m){mode=m;modeT=performance.now();$('plazaUI').hidden=true;$('modeBar').hidden=!(m==='hug'||m==='lie');credProp.visible=m==='cred'||m==='group';
+ if(m==='group'||m==='hug'){const l=spawnFriends();if(m==='hug'){HUGLINES(l).forEach((t,k)=>setTimeout(()=>{if(mode==='hug')toast(t[0],t[1])},400+k*3200));setTimeout(()=>{if(mode==='hug')exitMode()},13500)}}
+ if(m==='lie'){toast('광장 바닥에 배낭을 베고 누웠어요','74m 높이의 두 종탑이 하늘을 찌르고 있어요');setTimeout(()=>{if(mode==='lie')toast('발바닥이 욱신거리는데 이상하게 웃음이 나요','33일 동안 걸어온 길이 머릿속을 지나가요')},4200);setTimeout(()=>{if(mode==='lie')exitMode()},11000)}
+ if(m==='cred'||m==='group'){setTimeout(()=>{capCap=m==='cred'?`Santiago de Compostela · Day ${day}`:`Buen Camino, amigos · Day ${day}`;capReq=true},1500)}
+ snap=true}
+function exitMode(){mode=null;$('modeBar').hidden=true;credProp.visible=false;player.g.rotation.x=0;friendMeshes.forEach(f=>f.g.parent&&f.g.parent.remove(f.g));friendMeshes.length=0;$('plazaUI').hidden=false;snap=true}
+$('plazaUI').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;const m=b.dataset.m;
+ if(m==='comp'){$('compTally').textContent=tallyText()?'길 위에서 먹고 마신 것: '+tallyText():'';$('comp').hidden=false;$('plazaUI').hidden=true}else if(m==='close'){$('plazaUI').hidden=true;toast('광장을 걸어 보세요','▲로 걷고, 화면을 드래그하거나 A·D로 방향을 바꿔요')}else setMode(m)});
+$('plazaX').onclick=()=>{$('plazaUI').hidden=true;toast('광장을 걸어 보세요','▲로 걷고, 화면을 드래그하거나 A·D로 방향을 바꿔요')};$('plazaOpen').onclick=()=>{$('plazaUI').hidden=false};$('modeBar').onclick=exitMode;
+document.querySelectorAll('#polaroid [data-close]').forEach(b=>b.addEventListener('click',exitMode));
+function plazaFrame(now,dt){const u=(now-modeT)/1000;let cp,lk;
+ const ppos=V(0,0,-8);player.g.position.copy(ppos);player.lL.rotation.x=player.lR.rotation.x=0;blob.position.set(ppos.x,ppos.y+.03,ppos.z);
+ if(mode==='lie'){player.g.position.copy(V(0,.25,-8));player.g.rotation.order='YXZ';player.g.rotation.y=plazaG.rotation.y+Math.PI;player.g.rotation.x=-Math.PI/2;cp=V(1.2,.9,-5.5);lk=V(0,30,-62)}
+ else{player.g.rotation.x=0;player.g.rotation.y=plazaG.rotation.y+Math.PI;}
+ const fr=friendMeshes;
+ if(mode==='cred'){cp=V(.4,1.9,-3.2);lk=V(0,1.7,-10)}
+ if(mode==='group'){fr.forEach((f,i)=>{const side=i%2?1:-1,rk=Math.floor(i/2)+1;f.g.position.set(side*rk*.85,0,-8-(rk>2?.6:0));f.g.rotation.y=Math.PI;f.lL.rotation.x=f.lR.rotation.x=0});cp=V(0,2.2,-.5);lk=V(0,2.4,-12)}
+ if(mode==='hug'){fr.forEach((f,i)=>{const a=i/fr.length*6.28;f.g.position.set(Math.cos(a)*.95,Math.abs(Math.sin(u*5+i))*.25,-8+Math.sin(a)*.95);f.g.rotation.y=Math.atan2(-Math.cos(a),-Math.sin(a))+Math.PI;f.lL.rotation.x=Math.sin(u*8+i)*.3;f.lR.rotation.x=-f.lL.rotation.x});
+  player.g.position.y=Math.abs(Math.sin(u*5+9))*.2;const a=u*.18;cp=V(Math.sin(a)*7,3,-8+Math.cos(a)*7);lk=V(0,1.3,-8)}
+ if(!cp){cp=V(0,4,0);lk=V(0,8,-40)}
+ camPos.lerp(cp,snap?1:1-Math.exp(-dt*3));look.lerp(lk,snap?1:1-Math.exp(-dt*3));snap=false;camera.position.copy(camPos);camera.lookAt(look)}
+function roamFrame(now,dt){const P=roamP;if(!P.init){P.init=true;P.x=0;P.z=Math.min(10,1572-s);P.h=0}
+ const f=inp.f-inp.b;P.h-=(inp.r-inp.l)*dt*1.8;const sp=f*3.2;let nx=P.x-Math.sin(P.h)*sp*dt,nz=P.z-Math.cos(P.h)*sp*dt;
+ const stair=Math.abs(nx)<13;nx=Math.max(-38,Math.min(38,nx));nz=Math.min(22,Math.max(stair?-63.5:-44,nz));
+ for(const q of PPL){const dx=nx-q[0],dz=nz-q[1],d=Math.hypot(dx,dz);if(d<q[2]&&d>1e-4){nx=q[0]+dx/d*q[2];nz=q[1]+dz/d*q[2]}}
+ P.x=nx;P.z=nz;const y=stair&&P.z<-46?Math.min(7,(-46-P.z)*.7):0;
+ const wp=V(P.x,y,P.z);player.g.position.copy(wp);player.g.rotation.order='YXZ';player.g.rotation.x=0;player.g.rotation.y=plazaG.rotation.y+P.h;
+ if(f){player.ph+=dt*6;const a=Math.sin(player.ph)*.6;player.lL.rotation.x=a;player.lR.rotation.x=-a;player.aL.rotation.x=-a*.6;player.aR.rotation.x=a*.4;walkT=now}else{player.lL.rotation.x*=.8;player.lR.rotation.x*=.8}
+ document.body.classList.toggle('walking',now-walkT<1500);blob.position.set(wp.x,wp.y+.03,wp.z);
+ const bx=Math.sin(P.h),bz=Math.cos(P.h);const cp=V(P.x+bx*6.5,y+3+pitch*.6,P.z+bz*6.5),lk=V(P.x-bx*5,y+1.8+pitch*.3,P.z-bz*5);
+ const k=snap?1:1-Math.exp(-dt*4);snap=false;camPos.lerp(cp,k);look.lerp(lk,k);camera.position.copy(camPos);camera.lookAt(look)}
+function cineFrame(now){const u=Math.min(1,(now-cine)/11000),e=u*u*(3-2*u);const a=-.55*e,R=56+14*e;
+ camera.position.copy(V(Math.sin(a)*R,4.4+22*e,-50+Math.cos(a)*R));camPos.copy(camera.position);look.copy(V(0,6+30*e,-40-26*e));camera.lookAt(look);
+ for(const f of flock){f.a+=dt0*f.v;const t=(now-cine)/1000;f.m.position.set(f.cx+Math.cos(f.a)*f.r*(1+t*.2),f.y0+t*3.2,f.cz+Math.sin(f.a)*f.r);f.m.rotation.y=-f.a}
+ if(u>=1){endCine()}}
+let dt0=0;
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<600?66:58;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+function ui(){const km=Math.min(764,Math.round(s*K));$('km').innerHTML=`${km} km <small>/ 764 km</small>`;
+ const ri=regIdx(s);if(ri!==lastReg){$('reg').innerHTML=`${REG[ri][1]} <i>${REG[ri][2]}</i>`;if(started&&!CP.some(c=>Math.abs(c.s-s)<12))toast(REG[ri][1]+'에 들어섰어요',REG[ri][2]);lastReg=ri}
+ const nx=CP.find((c,i)=>c.s>s+1&&!stamped.has(i));$('next').textContent=nx?`다음 도장 · ${nx.ko} ${Math.max(.1,nx.km-s*K).toFixed(1)}km`:(stamped.has(33)?'도착했어요 · ¡Buen Camino!':'산티아고를 향해 걷는 중');
+ curBar=started&&!sleeping?BARS.find(b=>Math.abs(b.s-s)<6)||null:null;curAct=started&&!sleeping?ACTS.find(a=>Math.abs(a.s-s)<6&&!a.done)||null:null;const anyModal=!$('barM').hidden||!$('dayEnd').hidden||cine;$('barBtn').hidden=!(curAct||curBar)||anyModal;if(curAct)$('barBtn').textContent=curAct.label;else if(curBar)$('barBtn').textContent=(/^(Bar|Refuge)/.test(curBar.name)?'':'Bar ')+curBar.name+'에 들르기';
+ $('day').textContent='Day '+day;const sp=Math.round(st*100);const si=$('sta');si.style.width=sp+'%';si.style.background=st<.25?'#c9432f':st<.5?'#e0a326':'#3a9a5a';si.parentElement.setAttribute('aria-valuenow',sp);$('staT').textContent=st<.25?'지침':st<.5?'피곤':'체력';
+ const pct=s/SMAX*100;fill.style.width=pct+'%';me.style.left=pct+'%'}
+
+const tmp=new THREE.Vector3();
+function frame(now){const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=Math.max(last,now);
+ // move
+ const fast=inp.fast||inp.fastT;let dir=(started&&!sleeping&&!cine&&!mode&&!barSit&&$('dayEnd').hidden&&$('barM').hidden)?(inp.f-inp.b):0;if(dir>0&&day<33&&s>=tgt().s+1.5)dir=0;
+ const v=dir*(fast?7.5:3.4)*(st<.3?.3+st*2.3:1);
+ s=Math.max(0,Math.min(SMAX,s+v*dt));
+ if(v){const up=Math.max(0,(pathY(s+1.5*Math.sign(v))-pathY(s)));st-=dt*(.04+up*.035)*(fast?2.6:1)}else if(started&&!sleeping)st+=dt*.06;st=Math.max(0,Math.min(1,st));
+ if(started&&st<.22&&!lowWarn){lowWarn=true;toast('다리가 무거워요','잠깐 멈춰 서면 체력이 돌아와요')}if(st>.6)lowWarn=false;
+ o=Math.max(-1.25,Math.min(1.25,o+(inp.r-inp.l)*dt*3));
+ const t=tang(s),nx=-t.z,nzv=t.x,px=pathX(s)+nx*o,pz=-s+nzv*o,py=H(px,s)<pathY(s)+.22?pathY(s)+.22:pathY(s)+.22;
+ const moving=Math.abs(v)>0;if(moving)walkT=now;document.body.classList.toggle('walking',started&&now-walkT<1500);player.ph+=dt*(moving?Math.abs(v)*1.7:0);player.g.rotation.order='YXZ';player.g.rotation.x+=(-(1-st)*.28-player.g.rotation.x)*Math.min(1,dt*3);const sw=moving?Math.sin(player.ph)*.6:player.lL.rotation.x*.85;
+ player.lL.rotation.x=sw;player.lR.rotation.x=-sw;player.aL.rotation.x=-sw*.6;player.aR.rotation.x=sw*.4;player.g.position.set(px,py+(moving?Math.abs(Math.sin(player.ph))*.06:0),pz);
+ const want=v<0?yaw(s)+Math.PI:yaw(s);let dy=want-player.g.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));player.g.rotation.y+=dy*Math.min(1,dt*8);
+ blob.position.set(px,py+.03,pz);
+ // others
+ for(const p of others){p.s+=p.v*dt;if(p.s>SMAX-30)p.s=R()*200;if(Math.abs(p.s-s)>180){p.g.visible=false;continue}p.g.visible=true;
+  const tt=tang(p.s),x=pathX(p.s)+(-tt.z)*p.o,z=-p.s+tt.x*p.o;p.ph+=dt*p.v*.9;const a=Math.sin(p.ph)*.55;p.lL.rotation.x=a;p.lR.rotation.x=-a;p.aL.rotation.x=-a*.6;
+  p.g.position.set(x,pathY(p.s)+.22+Math.abs(Math.sin(p.ph))*.05,z);p.g.rotation.y=yaw(p.s);
+  if(started&&Math.abs(p.s-s)<2.2&&now-p.greet>40000){p.greet=now;if(now-lastGreet>30000){lastGreet=now;toast('¡Buen Camino!',p.from+'에서 온 순례자')}if(friends.length<6&&!friends.some(f=>f.from===p.from))friends.push({cols:p.cols,from:p.from})}}
+ // checkpoints
+ if(started)CP.forEach((cp,i)=>{if(!stamped.has(i)&&s>=cp.s-3&&s<=cp.s+30){stamped.add(i);todayStamps++;renderStamps();if(i<33)setTimeout(()=>pop(SPEC[i]),i===0?900:300);
+  if(i===33){if(!ending){ending=true;$('compDays').textContent=day+'일 동안';startCine()}}
+  else if(i===day&&!endShown){endShown=true;setTimeout(()=>showDayEnd(i),2600)}else showCard(i)}});
+ if(started&&s>=sAt(663.7)&&!sarriaNote){sarriaNote=true;toast('100km 표지석','여기서부터 하루 도장 2개!')}
+ if(started&&!cruz&&s>1098&&s<1112){cruz=true;toast('철십자가 Cruz de Ferro','순례자들이 고향에서 가져온 돌을 내려놓는 곳')}
+ if(started)for(const lm of LM)if(!lm.seen&&s>lm.s-6&&s<lm.s+8){lm.seen=true;toast(lm.a,lm.b);if(lm.sp)setTimeout(()=>pop(lm.sp),600)}
+ // atmosphere
+ const sk=stops(SKY,s),td=Math.max(0,Math.min(1,(s-prv().s)/Math.max(1,tgt().s-prv().s)+tOff)),morn=1-sm(0,.25,td),eve=sm(.65,1,td)*(day>=33?0:1);
+ const mx=(c,w)=>{for(let i=0;i<3;i++)sk[i]+=(c[i]-sk[i])*w};mx([.98,.83,.76],.35*morn);mx([1,.62,.42],.5*eve);for(let i=0;i<3;i++)sk[i]*=1-.3*eve;
+ scene.background.setRGB(sk[0],sk[1],sk[2]);scene.fog.color.setRGB(sk[0],sk[1],sk[2]);scene.fog.density=stops(FOG,s)[0];hemi.color.setRGB(sk[0]*.6+.4,sk[1]*.6+.4,sk[2]*.6+.4);
+ const sc=stops(SUN,s);sun.color.setRGB(sc[0],sc[1],sc[2]);sun.intensity=.55+.35*(1-sm(1200,1260,s)+sm(1330,1500,s))*.8;sun.intensity*=1-.35*eve;if(eve>0)sun.color.lerp(col.set('#ff9c5a'),eve*.6);sun.position.set(px+(td-.5)*-220,py+30+110*Math.sin(Math.PI*Math.max(.08,Math.min(.92,td))),pz+40);sun.target.position.set(px,py,pz);
+ const rf=sm(1300,1330,s)*(1-sm(1470,1510,s));rmat.opacity=rf*.55;rain.visible=rf>.01;
+ if(rain.visible){const a=rg.attributes.position.array;for(let i=0;i<RN;i++){let y=a[i*6+1]-38*dt;if(y<0)y+=45;a[i*6+1]=y;a[i*6+4]=y+1}rg.attributes.position.needsUpdate=true;rain.position.set(px,py-5,pz)}
+ for(const c of clouds){c.position.x+=dt*1.6;if(c.position.x-pathX(-c.position.z)>230)c.position.x-=460}
+ for(const r of rotors)r.rotation.z+=dt*1.3;
+ for(const b of BARS)b.g.visible=Math.abs(b.s-s)<170;
+ if(tipsy>0)tipsy=Math.max(0,tipsy-dt);$('tipsy').style.opacity=Math.min(1,tipsy/20);
+ if(s>1470)for(const p of plazaWalkers){p.a+=p.w*dt;const x=p.cx+Math.cos(p.a)*p.rad,z=p.cz+Math.sin(p.a)*p.rad;p.ph+=dt*3;const a=Math.sin(p.ph)*.5;p.lL.rotation.x=a;p.lR.rotation.x=-a;p.g.position.set(x,Math.abs(Math.sin(p.ph))*.04,z);p.g.rotation.y=Math.atan2(Math.sin(p.a)*Math.sign(p.w),-Math.cos(p.a)*Math.sign(p.w))}
+ dt0=dt;
+ if(s>1480){facadeLight.intensity=.55*sm(1480,1560,s);for(const p of plazaJumpers){p.ph+=dt*5;p.g.position.y=Math.max(0,Math.sin(p.ph))*.45;p.aL.rotation.x=p.aR.rotation.x=-2.6-Math.sin(p.ph*2)*.3;p.lL.rotation.x=Math.sin(p.ph*2)*.3;p.lR.rotation.x=-p.lL.rotation.x}}
+ $('plazaOpen').hidden=!(ending&&!cine&&!mode&&$('plazaUI').hidden&&$('comp').hidden&&$('polaroid').hidden);
+ if(barSit){const g=barSit.b.g;if($('barM').hidden&&barSit.until&&now>barSit.until)standUp();else{const sp=g.localToWorld(new THREE.Vector3(.75,.05,4.3));player.g.position.copy(sp);player.g.rotation.order='YXZ';player.g.rotation.y=g.rotation.y-Math.PI/2;player.g.rotation.x=0;player.lL.rotation.x=player.lR.rotation.x=1.35;player.g.position.y-=.38;player.aL.rotation.x=-.5;
+  if(barItem){const tt=(now%2800)/2800,up=tt<.5?Math.sin(Math.PI*tt/.5):0;player.aR.rotation.x=-.5-2.1*up;handProp.visible=up>.25;tableProp.visible=up<=.25;player.g.children[3].rotation.x=-.25*up}else{player.aR.rotation.x=-.5;handProp.visible=false;tableProp.visible=true}blob.position.set(sp.x,sp.y+.03,sp.z);
+  const cpv=g.localToWorld(new THREE.Vector3(3.4,1.9,7.6)),lk=g.localToWorld(new THREE.Vector3(.7,.9,3.8));const kk=snap?1:1-Math.exp(-dt*3);snap=false;camPos.lerp(cpv,kk);look.lerp(lk,kk);camera.position.copy(camPos);camera.lookAt(look);ui();renderer.render(scene,camera);requestAnimationFrame(frame);return}}
+ if(cine){cineFrame(now);ui();renderer.render(scene,camera);requestAnimationFrame(frame);return}
+ roaming=ending&&!cine&&!mode&&!barSit&&$('comp').hidden&&$('polaroid').hidden;
+ if(roaming){roamFrame(now,dt);ui();renderer.render(scene,camera);requestAnimationFrame(frame);return}
+ if(mode){plazaFrame(now,dt);ui();renderer.render(scene,camera);if(capReq){capReq=false;try{$('polImg').src=canvas.toDataURL('image/jpeg',.88)}catch(e){}$('polCap').textContent=capCap;$('flash').classList.remove('on');void $('flash').offsetWidth;$('flash').classList.add('on');setTimeout(()=>$('polaroid').hidden=false,500)}requestAnimationFrame(frame);return}
+ // camera
+ if(moving&&!drag){yawOff*=Math.exp(-dt*1.2);pitch*=Math.exp(-dt*.8)}
+ const by=yaw(s)+yawOff+Math.sin(now*.0013)*.07*Math.min(1,tipsy/15),bx=Math.sin(by),bz=Math.cos(by);
+ tmp.set(px+bx*9.5,py+4.4+pitch,pz+bz*9.5);const gy=H(tmp.x,-tmp.z)+1.6;if(tmp.y<gy)tmp.y=gy;
+ const k=snap?1:1-Math.exp(-dt*4);snap=false;camPos.lerp(tmp,k);camera.position.copy(camPos);
+ tmp.set(px-bx*5,py+1.7,pz-bz*5);look.lerp(tmp,k);camera.lookAt(look);
+ ui();renderer.render(scene,camera);requestAnimationFrame(frame)}
+renderStamps();requestAnimationFrame(frame);
+}}
+}
+</script>
+</body>
+</html>
