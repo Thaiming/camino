@@ -194,6 +194,11 @@ body.walking #albumBtn{opacity:.28}body.cine #albumBtn{opacity:0;pointer-events:
 .notes .empty{color:var(--mute);font-size:13px}
 @media (min-width:760px){#meSheet{left:16px;top:16px;bottom:16px;transform:none;width:380px;max-height:none}}
 body.custom #hud,body.custom #pad,body.custom #bar,body.custom #credBtn,body.custom #albumBtn,body.custom #help{opacity:0;pointer-events:none}
+#allBtn{position:fixed;top:118px;right:14px;display:flex;align-items:center;gap:6px;border:0;min-height:44px;padding:0 12px;font-size:14px;transition:opacity .8s}
+#allBtn em{font-style:normal;background:var(--yel);color:#13213d;border-radius:10px;font-size:12px;padding:0 6px;min-width:18px;text-align:center}#allBtn em:empty{display:none}
+body.walking #allBtn{opacity:.28}body.cine #allBtn,body.custom #allBtn{opacity:0;pointer-events:none}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}.tabs button{border:2px solid var(--line);background:none;border-radius:18px;min-height:36px;padding:0 12px;font-size:13px}.tabs button[aria-pressed=true]{border-color:var(--blue);background:var(--blue);color:#fff}
+.feed{max-height:52vh}.feed .tw{display:inline-block;border:0;background:none;padding:0;color:var(--blue);font-size:12px;margin-right:6px;text-decoration:underline;cursor:pointer}.feed .k{font-size:12px;color:var(--mute);margin-right:6px}
 </style>
 </head>
 <body>
@@ -208,6 +213,7 @@ body.custom #hud,body.custom #pad,body.custom #bar,body.custom #credBtn,body.cus
 </div>
 
 <button id="albumBtn" class="panel" aria-label="순례 앨범 열기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg><span>앨범</span></button>
+<button id="allBtn" class="panel" aria-label="모두의 기록 열기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>모두의 기록</span><em id="allN"></em></button>
 <button id="credBtn" class="panel" aria-label="크레덴시알 열기">
   <span class="mini"><svg width="22" height="22" viewBox="0 0 100 100"><path d="M50 72L22 42M50 72L36 30M50 72L50 24M50 72L64 30M50 72L78 42M20 46Q50 6 80 46" fill="none" stroke="#f6c623" stroke-width="9" stroke-linecap="round"/></svg></span>
   <b>크레덴시알</b><span id="count">0/34</span>
@@ -314,6 +320,15 @@ body.custom #hud,body.custom #pad,body.custom #bar,body.custom #credBtn,body.cus
     <p class="sub">산티아고에 도착한 순례자들이 광장에 남긴 이름과 한마디예요.</p>
     <div class="say"><input id="arrIn" maxlength="100" placeholder="광장에 한마디 남기기"><button class="btn" id="arrGo">남기기</button></div>
     <ul class="notes" id="arrList"></ul>
+  </div>
+</div>
+<div class="modal" id="allM" hidden>
+  <div class="panel">
+    <button class="x" data-close aria-label="닫기">×</button>
+    <h2>모두의 기록</h2>
+    <p class="sub">이 길을 걸은 순례자들이 남긴 흔적이에요. 마을 이름을 누르면 그곳으로 가요.</p>
+    <div class="tabs" id="allTabs"><button data-f="" aria-pressed="true">전체</button><button data-f="note" aria-pressed="false">방명록</button><button data-f="stone" aria-pressed="false">철십자가 돌</button><button data-f="arrival" aria-pressed="false">산티아고 도착</button></div>
+    <ul class="notes feed" id="allList"></ul>
   </div>
 </div>
 <div class="modal" id="cred" hidden>
@@ -884,10 +899,11 @@ const sbH=()=>SB.key.startsWith('sb_')?{apikey:SB.key}:{apikey:SB.key,Authorizat
 const LKEY='camino_posts';
 const loc=()=>{try{return JSON.parse(localStorage.getItem(LKEY)||'[]')}catch(e){return[]}};
 const Store={err:'',online:()=>!!(SB.url&&SB.key)&&location.hostname!=='claude.ai'&&!/claudeusercontent|claude\.site/.test(location.hostname),
- async list(kind,town){if(Store.online()){try{const q=`${SB.url}/rest/v1/camino_posts?select=name,body,meta,created_at&kind=eq.${kind}`+(town!=null?`&town=eq.${town}`:'')+'&order=created_at.desc&limit=80';const r=await fetch(q,{headers:sbH()});if(r.ok){Store.err='';return await r.json()}Store.err='읽기 '+r.status+' '+(await r.text()).slice(0,120)}catch(e){Store.err='읽기 연결 실패 '+e.message}}
-  return loc().filter(x=>x.kind===kind&&(town==null||x.town===town)).reverse()},
+ async list(kind,town){if(Store.online()){try{const q=`${SB.url}/rest/v1/camino_posts?select=kind,town,name,body,meta,created_at`+(kind?`&kind=eq.${kind}`:'')+(town!=null?`&town=eq.${town}`:'')+`&order=created_at.desc&limit=${kind?80:200}`;const r=await fetch(q,{headers:sbH()});if(r.ok){Store.err='';return await r.json()}Store.err='읽기 '+r.status+' '+(await r.text()).slice(0,120)}catch(e){Store.err='읽기 연결 실패 '+e.message}}
+  return loc().filter(x=>(!kind||x.kind===kind)&&(town==null||x.town===town)).reverse()},
  async add(kind,town,body,meta){const row={kind,town,name:(ME.name||'이름 없는 순례자').slice(0,16),body:String(body||'').slice(0,140),meta:meta||{},created_at:new Date().toISOString()};
   try{const a=loc();a.push(row);localStorage.setItem(LKEY,JSON.stringify(a.slice(-300)))}catch(e){}
+  setTimeout(loadAll,800);
   if(Store.online()){try{const {created_at,...send}=row;const r=await fetch(`${SB.url}/rest/v1/camino_posts`,{method:'POST',headers:Object.assign(sbH(),{'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify(send)});if(!r.ok){Store.err='저장 '+r.status+' '+(await r.text()).slice(0,120);toast('모두의 기록에 저장하지 못했어요',Store.err)}else Store.err=''}catch(e){Store.err='저장 연결 실패 '+e.message;toast('모두의 기록에 저장하지 못했어요',Store.err)}}}};
 const ago=t=>{const d=(Date.now()-new Date(t))/1000;return d<60?'방금':d<3600?Math.floor(d/60)+'분 전':d<86400?Math.floor(d/3600)+'시간 전':Math.floor(d/86400)+'일 전'};
 function fillNotes(el,rows,empty,fmt){el.innerHTML='';if(!rows.length){const li=document.createElement('li');li.className='empty';li.textContent=empty+(!Store.online()?' (지금은 이 기기에 남긴 기록만 보여요)':Store.err?' (공유 저장소 연결 문제: '+Store.err+')':'');el.appendChild(li);return}
@@ -898,6 +914,19 @@ let stoneN=0;async function loadStones(){const rows=await Store.list('stone',nul
 $('stoneGo').onclick=async()=>{const v=$('stoneIn').value.trim()||'(조용히 돌 하나)';$('stoneIn').value='';await Store.add('stone',23,v,{day});await loadStones();toast('돌을 내려놓았어요','어깨가 조금 가벼워졌어요')};
 async function loadArr(){fillNotes($('arrList'),await Store.list('arrival',33),'아직 도착 기록이 없어요.',r=>r.body?r.body:`Day ${r.meta&&r.meta.days||'?'}에 도착 · 도장 ${r.meta&&r.meta.stamps||'?'}개`)}
 $('arrGo').onclick=async()=>{const v=$('arrIn').value.trim();if(!v)return;$('arrIn').value='';await Store.add('arrival',33,v,{days:day,stamps:stamped.size+barStamps.length});loadArr()};
+let allRows=[],allF='',townCount={},hinted={};
+const KN={note:'방명록',stone:'철십자가 돌',arrival:'산티아고 도착'};
+async function loadAll(){allRows=await Store.list(null,null);townCount={};for(const r of allRows)if(r.kind==='note')townCount[r.town]=(townCount[r.town]||0)+1;$('allN').textContent=allRows.length?String(allRows.length):'';renderAll()}
+function renderAll(){const el=$('allList');el.innerHTML='';const rows=allRows.filter(r=>!allF||r.kind===allF);
+ if(!rows.length){const li=document.createElement('li');li.className='empty';li.textContent='아직 남겨진 기록이 없어요.'+(!Store.online()?' (지금은 이 기기에 남긴 기록만 보여요)':Store.err?' (연결 문제: '+Store.err+')':'');el.appendChild(li);return}
+ for(const r of rows){const li=document.createElement('li');const k=document.createElement('span');k.className='k';k.textContent=KN[r.kind]||'';const tw=document.createElement('button');tw.className='tw';const cp=CP[r.town]||CP[0];tw.textContent=r.kind==='stone'?'철십자가':cp.ko;tw.dataset.go=r.kind==='stone'?'cruz':r.town;
+  const b=document.createElement('b');b.textContent=r.name||'순례자';const s=document.createElement('span');s.textContent=r.body||(r.kind==='arrival'?`Day ${r.meta&&r.meta.days||'?'}에 도착`:'');const i=document.createElement('i');i.textContent=ago(r.created_at);
+  li.append(k,tw,document.createElement('br'),b,s,i);el.appendChild(li)}}
+$('allBtn').onclick=()=>{$('allM').hidden=false;loadAll()};
+$('allTabs').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;allF=b.dataset.f;[...$('allTabs').children].forEach(x=>x.setAttribute('aria-pressed',x===b));renderAll()});
+$('allList').addEventListener('click',e=>{const b=e.target.closest('.tw');if(!b)return;$('allM').hidden=true;if(!started){$('start').hidden=true;beginWalk()}if(b.dataset.go==='cruz'){jump(23);s=1092;snap=true}else jump(Math.min(33,+b.dataset.go))});
+setTimeout(loadAll,1500);setInterval(()=>{if(document.visibilityState==='visible')loadAll()},90000);
+function nearHints(){for(let i=1;i<34;i++){const c=townCount[i];if(c&&!hinted[i]&&s>CP[i].s-22&&s<CP[i].s-4){hinted[i]=true;toast(`${CP[i].ko} 알베르게 방명록 ${c}개`,'도착하면 앞서 간 순례자들의 글을 읽을 수 있어요')}}}
 // ---------- my pilgrim ----------
 var custom=false;
 const OPTS=[['skin','피부','sw',LOOK.skin],['hair','머리 모양','tx',[['short','짧은 머리'],['long','긴 머리'],['bun','올림머리'],['pony','포니테일'],['none','민머리']]],['hairC','머리 색','sw',LOOK.hairC],['hat','모자','tx',[['brim','챙 모자'],['cap','캡'],['beanie','비니'],['none','없음']]],['hatC','모자 색','sw',LOOK.hatC],['top','상의','sw',LOOK.top],['pants','바지','sw',LOOK.pants],['pack','배낭','sw',LOOK.pack],['stick','스틱','tx',[[true,'있음'],[false,'없음']]]];
@@ -1029,6 +1058,7 @@ function frame(now){const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=Math
  for(const r of rotors)r.rotation.z+=dt*1.3;
  for(const b of BARS)b.g.visible=Math.abs(b.s-s)<170;
  if(!stonesLoaded&&s>1040){stonesLoaded=true;loadStones()}
+ if(started)nearHints();
  if(tipsy>0)tipsy=Math.max(0,tipsy-dt);$('tipsy').style.opacity=Math.min(1,tipsy/20);
  if(s>1470)for(const p of plazaWalkers){p.a+=p.w*dt;const x=p.cx+Math.cos(p.a)*p.rad,z=p.cz+Math.sin(p.a)*p.rad;p.ph+=dt*3;const a=Math.sin(p.ph)*.5;p.lL.rotation.x=a;p.lR.rotation.x=-a;p.g.position.set(x,Math.abs(Math.sin(p.ph))*.04,z);p.g.rotation.y=Math.atan2(Math.sin(p.a)*Math.sign(p.w),-Math.cos(p.a)*Math.sign(p.w))}
  dt0=dt;
