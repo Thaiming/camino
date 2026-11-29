@@ -15,3 +15,6 @@ create policy "read all" on public.camino_posts for select to anon using (true);
 -- everyone can add (no edits or deletes from the page; you moderate in the dashboard)
 create policy "insert" on public.camino_posts for insert to anon with check (true);
 create index if not exists camino_posts_kind_town on public.camino_posts (kind, town, created_at desc);
+-- make sure the page (anon role) can reach the table through the Data API
+grant usage on schema public to anon;
+grant select, insert on public.camino_posts to anon;
