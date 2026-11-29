@@ -879,15 +879,16 @@ $('barBtn').onclick=()=>{if(curAct){curAct.fn();return}if(!curBar)return;curMenu
  $('barT').textContent=(/^(Bar|Refuge)/.test(curBar.name)?'':'Bar ')+curBar.name;sitAtBar(curBar);$('barTally').textContent=tallyText()?'지금까지 '+tallyText():'';$('barM').hidden=false};
 // ---------- shared traces (guestbook, stones, arrivals) ----------
 // To share entries between everyone, fill in a Supabase project URL and its public anon key.
-const SB={url:'',key:''};
+const SB={url:'https://ugppvrvukydjkiugmiql.supabase.co',key:'sb_publishable_GNMbE-WYuB1Xg0aobTK8Jg_9-h-TXBk'};
+const sbH=()=>SB.key.startsWith('sb_')?{apikey:SB.key}:{apikey:SB.key,Authorization:'Bearer '+SB.key};
 const LKEY='camino_posts';
 const loc=()=>{try{return JSON.parse(localStorage.getItem(LKEY)||'[]')}catch(e){return[]}};
 const Store={online:()=>!!(SB.url&&SB.key),
- async list(kind,town){if(Store.online()){try{const q=`${SB.url}/rest/v1/camino_posts?select=name,body,meta,created_at&kind=eq.${kind}`+(town!=null?`&town=eq.${town}`:'')+'&order=created_at.desc&limit=80';const r=await fetch(q,{headers:{apikey:SB.key,Authorization:'Bearer '+SB.key}});if(r.ok)return await r.json()}catch(e){}}
+ async list(kind,town){if(Store.online()){try{const q=`${SB.url}/rest/v1/camino_posts?select=name,body,meta,created_at&kind=eq.${kind}`+(town!=null?`&town=eq.${town}`:'')+'&order=created_at.desc&limit=80';const r=await fetch(q,{headers:sbH()});if(r.ok)return await r.json()}catch(e){}}
   return loc().filter(x=>x.kind===kind&&(town==null||x.town===town)).reverse()},
  async add(kind,town,body,meta){const row={kind,town,name:(ME.name||'이름 없는 순례자').slice(0,16),body:String(body||'').slice(0,140),meta:meta||{},created_at:new Date().toISOString()};
   try{const a=loc();a.push(row);localStorage.setItem(LKEY,JSON.stringify(a.slice(-300)))}catch(e){}
-  if(Store.online()){try{const {created_at,...send}=row;await fetch(`${SB.url}/rest/v1/camino_posts`,{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+SB.key,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(send)})}catch(e){}}}};
+  if(Store.online()){try{const {created_at,...send}=row;await fetch(`${SB.url}/rest/v1/camino_posts`,{method:'POST',headers:Object.assign(sbH(),{'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify(send)})}catch(e){}}}};
 const ago=t=>{const d=(Date.now()-new Date(t))/1000;return d<60?'방금':d<3600?Math.floor(d/60)+'분 전':d<86400?Math.floor(d/3600)+'시간 전':Math.floor(d/86400)+'일 전'};
 function fillNotes(el,rows,empty,fmt){el.innerHTML='';if(!rows.length){const li=document.createElement('li');li.className='empty';li.textContent=empty+(Store.online()?'':' (지금은 이 기기에 남긴 기록만 보여요)');el.appendChild(li);return}
  for(const r of rows){const li=document.createElement('li');const b=document.createElement('b');b.textContent=r.name||'순례자';const s=document.createElement('span');s.textContent=fmt?fmt(r):(r.body||'');const i=document.createElement('i');i.textContent=ago(r.created_at);li.append(b,s,i);el.appendChild(li)}}
